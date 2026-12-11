@@ -9,8 +9,8 @@ import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
 
-// Diego's Home: the portal, the flight into his world, the drift up to the
-// North Star, and the descent into his story. One timeline, a pure function
+// Diego's Home: the portal, the flight into his world, the landing at the
+// North Star, and the descent into his story (down only, never up first). One timeline, a pure function
 // of a virtual time t (seconds), drives the whole intro, as in Trevor's
 // approved prototype (prototype/index.html):
 //
@@ -20,8 +20,8 @@ import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWo
 //               star flares (peak 2.22s, gone by 2.62s)
 //   t = 4.4     the painted reveal spreads out from the star (4.0s)
 //   t = 8.6     the layered world takes over, pixel for pixel
-//   +1.0s hold  then the camera drifts up to the star (3.6s, cosine) while
-//               the hero fades in; then the scroll world is free
+//   then        the world holds at the landing while the hero fades in
+//               over it; after 1s the scroll world is free (down only)
 //
 // Those are the 16:9 times. Phones (touch screens in portrait) have their own
 // 9:16 stage and a 5.04s clip, retimed from Trevor's measurements: the flare
@@ -60,8 +60,8 @@ const WARM_FALLBACK_MS = 3500;
 const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
 const CROSSFADE = 0.25; // loop -> flight
 const PULL = [0.8, 2.4]; // a portrait computer window: the pull-back from the stage to the whole world
-const OVERSCAN = 0.04; // the world eases in this much (toward the star) over the drift, so parallax never shows an edge
-const TILT_X = 0.014; // of the screen's width, nearest layer, full tilt
+const OVERSCAN = 0.016; // just enough margin that the tilt never shows an edge (no push-in)
+const TILT_X = 0.008; // of the screen's width, nearest layer, full tilt
 const TILT_Y = 0.006; // of its height
 const TILT_EASE = 0.06;
 
@@ -234,6 +234,8 @@ export const DiegoWorld = () => {
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
   const hintRef = useRef(null);
+  const titleRef = useRef(null); // computers: Follow the North Star, top right, from the portal to the descent
+  const beginRef = useRef(null); // ...and Scroll to begin under it
   const veilRef = useRef(null);
   const chapterRefs = useRef([]);
   const layRef = useRef(lay);
@@ -634,6 +636,7 @@ export const DiegoWorld = () => {
         }
         if (S.broken && v) v.style.opacity = "0";
         if (portalUiRef.current) portalUiRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
+        if (beginRef.current) beginRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
         // fireflies: in once the push is underway (both ways on the scrub)
         setFlies(seg(t, 0.3, 1.3), 0);
         const tl = timeline(t, ft, TIM);
@@ -673,9 +676,9 @@ export const DiegoWorld = () => {
       if (!swapped) return;
       const ws = now - S.swapAt;
       const pullS = L.portrait && !L.phone && !REDUCE ? PULL[1] + 0.2 : 0;
-      const holdS = REDUCE ? 0 : WORLD.holdS;
-      const driftS = REDUCE ? 0.01 : WORLD.driftS;
-      const driftAt = Math.max(holdS, pullS);
+      // no drift: the world stays at the landing (the reveal's last frame),
+      // the hero comes in over it, and the only way is down
+      const freeAt = REDUCE ? 0 : Math.max(WORLD.holdS, pullS);
       const fade = seg(ws, 0, 0.8);
       if (worldRef.current && fade !== shownWorld) {
         shownWorld = fade;
@@ -697,21 +700,19 @@ export const DiegoWorld = () => {
           loopRef.current?.pause();
         }
       }
-      // the camera: hold, then drift up to the star
+      // the camera: at the landing, then down as you scroll
       const unitsTall = L.H / L.world.k;
-      const camHero = L.cam.hero;
       // phones: measured (the dark floor, no gaps); otherwise never past the painting
-      const camBottom = L.phone ? L.cam.bottom : Math.min(L.cam.bottom, Math.max(camHero + 150, WORLD.canvasH - 0.8 * unitsTall));
+      const camBottom = L.phone ? L.cam.bottom : Math.min(L.cam.bottom, Math.max(C0 + 150, WORLD.canvasH - 0.8 * unitsTall));
       const descentPx = (DESCENT_SVH / 100) * L.H;
       let cam;
       let rq = 0; // the descent's progress (eased), 0 until the world is free
-      const dr = seg(ws, driftAt, driftAt + driftS);
-      if (dr < 1) {
-        cam = C0 + (camHero - C0) * ease(dr);
-        if (!S.heroShown && ws >= driftAt) {
-          S.heroShown = true;
-          setHeroOn(true);
-        }
+      if (!S.heroShown && ws >= (REDUCE ? 0 : 0.3)) {
+        S.heroShown = true;
+        setHeroOn(true);
+      }
+      if (ws < freeAt) {
+        cam = C0;
       } else {
         if (!S.freeAt) {
           S.freeAt = nowMs;
@@ -727,13 +728,14 @@ export const DiegoWorld = () => {
         if (Math.abs(target - S.ys) < 0.3) S.ys = target;
         const q = clamp01(S.ys / descentPx);
         rq = ramp(q);
-        cam = camHero + (camBottom - camHero) * rq;
+        cam = C0 + (camBottom - C0) * rq;
         // the hero leaves as the descent begins; Scroll to explore with it
         const off = S.ys > L.H * 0.06;
         if (off !== S.heroOff) {
           S.heroOff = off;
           heroRef.current?.classList.toggle("off", off);
           hintRef.current?.classList.toggle("off", off);
+          titleRef.current?.classList.toggle("off", off);
         }
         // snap only after the descent (never during it)
         sc.classList.toggle("snap-on", sc.scrollTop > descentPx - L.H * 0.4);
@@ -747,8 +749,8 @@ export const DiegoWorld = () => {
           el.style.opacity = String(clamp01(1.25 - d * 1.6));
         });
       }
-      // overscan, parallax and tilt grow in with the drift
-      const ov = REDUCE ? 1 : ease(dr);
+      // the tilt's margin and the tilt itself ease in after the swap
+      const ov = REDUCE ? 1 : ease(seg(ws, 0.8, 2.8));
       const pull = L.portrait && !L.phone && !REDUCE ? 1 - ease(seg(ws, PULL[0], PULL[1])) : 0;
       const ps = 1 + (L.pull.s - 1) * pull;
       const px = L.pull.x * pull;
@@ -803,8 +805,8 @@ export const DiegoWorld = () => {
       // 620 of the 180 -> 950 descent, as a share of it, so on a portrait
       // phone (whose whole world is on screen and descends less) it still
       // waits for the scroll; hidden at the landing and through the drift
-      const span = WORLD.bottom - WORLD.hero;
-      const j = seg(rq, (WORLD.jaguar.from - WORLD.hero) / span, (WORLD.jaguar.to - WORLD.hero) / span);
+      const span = WORLD.bottom - WORLD.landing;
+      const j = seg(rq, (WORLD.jaguar.from - WORLD.landing) / span, (WORLD.jaguar.to - WORLD.landing) / span);
       const jag = living.current.jaguar;
       if (jag) {
         jag.style.opacity = String(Math.min(1, j * 1.6));
@@ -926,7 +928,7 @@ export const DiegoWorld = () => {
           <p className="hero-quote font-script mt-3 text-[clamp(1.7rem,3vw,2.5rem)] leading-tight text-[var(--sm-gold-light)] text-legible">“{HERO_QUOTE}”</p>
           <p className="hero-intro font-body mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.15rem)] leading-relaxed text-white/85 text-legible">{HERO_INTRO}</p>
         </div>
-        <p className="hero-title font-script absolute right-[5%] top-[15%] max-w-[46%] text-right text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>
+        {!DESKTOP && <p className="hero-title font-script absolute right-[5%] top-[15%] max-w-[46%] text-right text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>}
       </div>
       <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`} aria-hidden>
         <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
@@ -958,14 +960,24 @@ export const DiegoWorld = () => {
         )}
       </div>
 
+      {/* computers: Follow the North Star, top right, from the portal through
+          the flight to the hero (it leaves as the descent begins), with
+          Scroll to begin under it until the first scroll */}
+      {DESKTOP && (
+        <div ref={titleRef} className="world-title pointer-events-none absolute right-[5%] top-[15%] max-w-[46%]">
+          <div className="portal-prompt flex flex-col items-end text-right">
+            <p className="hero-title-text font-script text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>
+            <div ref={beginRef} className="mt-5 flex flex-col items-center gap-2.5 pr-[0.4em]" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
+              <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">{PORTAL_PROMPT_DESKTOP}</span>
+              <i className="world-hint-line" />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* the portal's call */}
       <div ref={portalUiRef} className="absolute inset-0 pointer-events-none" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
-        {DESKTOP ? (
-          <div className={`portal-prompt absolute flex flex-col items-center gap-3 ${portrait ? "bottom-[7%] left-1/2 -translate-x-1/2" : "bottom-[13%] left-[8%]"}`}>
-            <span className="font-script text-[clamp(1.9rem,2.6vw,2.6rem)] leading-none text-[var(--sm-gold-light)] text-legible">{PORTAL_PROMPT_DESKTOP}</span>
-            <i className="world-hint-line" />
-          </div>
-        ) : (
+        {DESKTOP ? null : (
           <button
             type="button"
             onClick={begin}

@@ -115,12 +115,10 @@ export const WORLD = {
   scale: 1920 / 1024,
   canvasH: worldLayers.canvas.height / (1920 / 1024), // 2256 units
   landing: 415.25, // C0: every layer lines up into the landing frame
-  hero: 180,
   bottom: 950,
   window: 576, // units visible on 16:9
   star: [0.5006, 0.0829], // locked across the loop, the transition and the landing frame
   holdS: 1.0,
-  driftS: 3.6,
   layers: worldLayers.layers.map((L) => ({
     ...L,
     src: `/diego-world-${L.key}.webp`,
@@ -129,10 +127,9 @@ export const WORLD = {
   // Phones (MOBILE_ADDENDUM.md §5): a 9:16 stage showing a 780-unit-wide
   // window of the canvas from x 123 (centred on the star), 1387 units tall.
   // At cam 125 every layer lines up into diego-world-landing-frame-mobile
-  // (checked against the layer masters: 1.1/255 mean difference). Hero 60
-  // (above ~51 the frame layer would leave a gap at the top); bottom 865
+  // (checked against the layer masters: 1.1/255 mean difference). Bottom 865
   // (the dark floor, no gaps).
-  phone: { star: [0.5, 0.2435], windowW: 780, left: 123, landing: 125, hero: 60, bottom: 865 },
+  phone: { star: [0.5, 0.2435], windowW: 780, left: 123, landing: 125, bottom: 865 },
   jaguar: { ...worldLayers.sprites.jaguar, src: "/diego-world-jaguar.webp", dark: "/diego-world-jaguar-dark.webp", from: 470, to: 620, slide: 14 },
   glows: worldLayers.glows,
   water: worldLayers.water,

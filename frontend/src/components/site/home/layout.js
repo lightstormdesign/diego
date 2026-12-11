@@ -60,7 +60,7 @@ export function computeLayout(W, H, phone = false) {
   const pull = portrait ? { x: stageL - ps * world.left, y: stageT - ps * world.top, s: ps } : { x: 0, y: 0, s: 1 };
   // the screen's window onto the stage, in stage uv (for the WebGL canvas)
   const win = { u0: [-stageL / stageW, -stageT / stageH], us: [W / stageW, H / stageH] };
-  const cam = { landing: WORLD.landing, hero: WORLD.hero, bottom: WORLD.bottom };
+  const cam = { landing: WORLD.landing, bottom: WORLD.bottom };
   return { W, H, phone: false, portrait, stageW, stageH, stageL, stageT, kStage, world, pull, win, cam, star: STAR, window: WORLD.window };
 }
 
@@ -86,7 +86,7 @@ function phoneLayout(W, H) {
   const k = stageW / P.windowW;
   const world = { k, left: stageL - P.left * k, top: stageT, width: UNITS * k };
   const win = { u0: [-stageL / stageW, -stageT / stageH], us: [W / stageW, H / stageH] };
-  const cam = { landing: P.landing, hero: P.hero, bottom: P.bottom };
+  const cam = { landing: P.landing, bottom: P.bottom };
   return {
     W,
     H,

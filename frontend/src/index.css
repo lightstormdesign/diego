@@ -296,7 +296,11 @@ html.world-home .film-grain { animation: none !important; }
 .world-hero.on.off > * > *, .world-hero.on.off > .hero-title { opacity: 0 !important; transition: opacity 0.9s ease !important; transition-delay: 0s !important; }
 /* gone: not drawn at all once faded (nothing to repaint over the moving world) */
 .world-hero.on.off { visibility: hidden; transition: visibility 0s linear 1s; }
-.hero-title {
+/* computers: Follow the North Star stays top right from the portal to the
+   hero, and leaves as the descent begins */
+.world-title { opacity: 1; transition: opacity 0.9s ease; }
+.world-title.off { opacity: 0; visibility: hidden; transition: opacity 0.9s ease, visibility 0s linear 1s; }
+.hero-title, .hero-title-text {
   text-shadow: 0 0 22px rgba(243, 210, 139, 0.55), 0 0 60px rgba(243, 210, 139, 0.28), 0 2px 24px rgba(3, 4, 10, 0.6);
 }
 

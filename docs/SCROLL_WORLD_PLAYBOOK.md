@@ -17,7 +17,7 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
 
 | What | File |
 |---|---|
-| The whole experience: portal, intro timeline, swap, drift, hero, descent, chapters, frame loop | `frontend/src/components/site/DiegoWorld.jsx` |
+| The whole experience: portal, intro timeline, swap, hero, descent, chapters, frame loop | `frontend/src/components/site/DiegoWorld.jsx` |
 | WebGL intro (dissolve, specks, star flare, painted reveal) and `TIMING`, one config per device | `frontend/src/components/site/home/introGL.js` |
 | Stage and world framing (16:9 stage; the phone's 9:16 stage; a narrow computer window's pull-back) | `frontend/src/components/site/home/layout.js` |
 | Living elements (stars, birds, water, mist, moths, fireflies, glows, the jaguar) | `frontend/src/components/site/home/LivingWorld.jsx` |
@@ -69,11 +69,15 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
 4. **Pull-back (only in a narrow computer window, 0.8–2.4s after the swap).** The 16:9
    stage eases out to the portrait world (see §3). Phones have no pull-back: their world
    lives in the same 9:16 box as the clip.
-5. **Drift.** Hold 1.0s, then the camera rises 3.6s (cosine) to the star.
-   - The hero fades in during the drift. It has the mark, summary, script quote, intro, a
-     glowing "Follow the North Star" (top right) and "Scroll to explore".
+5. **Hero.** The camera stays at the landing. There is no rise and no zoom: the world only
+   ever moves down. The hero fades in 0.3s after the swap. It has the mark, summary,
+   script quote, intro and "Scroll to explore"; scroll unlocks after a 1.0s hold.
+   - Computers: "Follow the North Star" sits top right from the portal on, with "Scroll
+     to begin" under it (same italic as "Scroll to explore"). "Scroll to begin" fades
+     when the flight starts; the title stays through the hero and leaves when the descent
+     starts. Phones keep the title inside the hero.
    - The name is in the header wordmark, not in the hero.
-   - The world zooms in 4% toward the star so parallax and tilt never show an edge.
+   - The layers overscan 1.6% so parallax and tilt never show an edge.
 6. **Descent.** Scroll takes the camera down: sky → mountains and waterfall → lake →
    shore → clearing → trunk → forest floor.
    - The jaguar emerges over camera 470→620 (it crossfades from a pre-darkened copy and
@@ -85,17 +89,16 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
 
 ## 3. The camera
 
-- The layer offset is `C0 + (cam − C0) × depth`, where `C0 = 415.25` (the landing), with
-  the hero at 180 and the bottom at 950.
+- The layer offset is `C0 + (cam − C0) × depth`, where `C0 = 415.25` (the landing), and
+  the bottom at 950. The hero uses the landing camera (no separate hero camera).
 - Depths: sky .45, clouds .55, mountains .75, lake .9, shore and jaguar 1.0, clearing
   1.15, trunk 1.3, foreground 1.5, frame 1.7.
 - **Phones:** the stage shows a 780-unit-wide window of the canvas from x 123, so
   `k = stageWidth / 780`. The window is 1387 units tall. The landing camera is 125: there,
   every layer lines up into `diego-world-landing-frame-mobile.jpg`, with a mean difference
-  of 1.1/255 checked against the layer masters. The hero camera is 60; above about 51 the
-  frame layer leaves a gap at the top. The bottom camera is 865 (the dark floor; 870 leaves
+  of 1.1/255 checked against the layer masters. The hero uses the landing camera too. The bottom camera is 865 (the dark floor; 870 leaves
   one row short at the very bottom). Layer offset is `(125 + (cam − 125) × depth) × k`.
-- A narrow computer window: the masters are painted to about 1300 units below the hero camera and are
+- A narrow computer window: the masters are painted to about 1300 units below the top of the world and are
   near-black beneath. So the world is scaled with `k = max(W/1024, H/1300)`, but no more
   than a 20% side crop, centred on the star. Full width would end in a dead black band
   on tall phones. The descent's bottom is `min(950, max(330, canvasH − 0.8 × unitsTall))`.
