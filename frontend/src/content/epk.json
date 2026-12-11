@@ -1,13 +1,13 @@
 {
   "bio": [
     "Diego Yirath is a singer-songwriter and guitarist from Fort Worth, Texas. His songs are peaceful and fiery, introspective and expansive: honest writing born from guitar, dance and a long road of healing, made to leave people uplifted, heard and seen.",
-    "Diego has played around fifteen live sets, including open mics in partnership with Ascension Studios DFW, and is preparing his first release, Follow the North Star. He also leads the Artful Mastermind, a creative cohort for artists finding their way back to their art."
+    "Diego plays live around Dallas–Fort Worth, including open mics in partnership with Ascension Studios DFW, and is preparing his first release, Follow the North Star. He also leads the Artful Mastermind, a creative cohort for artists finding their way back to their art."
   ],
   "bannerText": "🎶 guitar & voice ✦ healing songs ✦ Fort Worth, TX 🌝",
   "stats": [],
   "performances": [
     "Open mics in partnership with Ascension Studios DFW",
-    "Around fifteen live performances"
+    "Intimate sets and creative gatherings around Dallas–Fort Worth"
   ],
   "bookingStatus": "Now booking",
   "bookingCopy": "Intimate shows, open mics, ceremonies, creative gatherings and community events.",
@@ -27,11 +27,28 @@
     "setLength": "20–60 minutes",
     "changeover": "10 minutes changeover · 15 minutes soundcheck",
     "inputs": [
-      { "source": "Lead vocal", "mic": "Shure SM58 or similar, boom stand" },
-      { "source": "Acoustic guitar", "mic": "DI (1/4\" instrument cable)" }
+      {
+        "source": "Lead vocal",
+        "mic": "Shure SM58 or similar, boom stand"
+      },
+      {
+        "source": "Acoustic guitar",
+        "mic": "DI (1/4\" instrument cable)"
+      }
     ],
     "monitors": "One wedge for vocal & guitar",
-    "venueProvides": ["PA system and sound engineer", "Vocal mic and boom stand", "DI box", "Monitor wedge", "Armless chair or stool", "Power at center stage", "Water on stage"],
-    "artistBrings": ["Acoustic guitar", "Tuner and instrument cable"]
+    "venueProvides": [
+      "PA system and sound engineer",
+      "Vocal mic and boom stand",
+      "DI box",
+      "Monitor wedge",
+      "Armless chair or stool",
+      "Power at center stage",
+      "Water on stage"
+    ],
+    "artistBrings": [
+      "Acoustic guitar",
+      "Tuner and instrument cable"
+    ]
   }
 }
