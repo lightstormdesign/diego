@@ -126,15 +126,21 @@ export const WORLD = {
     src: `/diego-world-${L.key}.webp`,
     srcPhone: `/diego-world-${L.key}-m.webp`,
   })),
+  // Phones (MOBILE_ADDENDUM.md §5): a 9:16 stage showing a 780-unit-wide
+  // window of the canvas from x 123 (centred on the star), 1387 units tall.
+  // At cam 125 every layer lines up into diego-world-landing-frame-mobile
+  // (checked against the layer masters: 1.1/255 mean difference). Hero 60
+  // (above ~51 the frame layer would leave a gap at the top); bottom 865
+  // (the dark floor, no gaps).
+  phone: { star: [0.5, 0.2435], windowW: 780, left: 123, landing: 125, hero: 60, bottom: 865 },
   jaguar: { ...worldLayers.sprites.jaguar, src: "/diego-world-jaguar.webp", dark: "/diego-world-jaguar-dark.webp", from: 470, to: 620, slide: 14 },
   glows: worldLayers.glows,
   water: worldLayers.water,
   stars: worldLayers.stars,
 };
 
-// The Home intro's media. The phone transition is the same 16:9 flight as
-// desktop until a 9:16 one exists: drop it in as `transitionMobile` (and its
-// WebM) and phones in portrait pick it up (DiegoWorld.jsx, `pickTransition`).
+// The Home intro's media: the 16:9 set (computers, landscape tablets) and
+// the 9:16 phone set (touch screens in portrait).
 export const MEDIA_V = "1";
 export const INTRO_MEDIA = {
   loop: "/diego-portal-loop.mp4",
@@ -143,11 +149,22 @@ export const INTRO_MEDIA = {
   transition: "/diego-transition.mp4",
   transitionWebm: "/diego-transition.webm",
   transitionScrub: "/diego-transition-scrub.mp4",
-  transitionMobile: null, // e.g. "/diego-transition-mobile.mp4"
-  transitionMobileWebm: null,
   transitionDuration: 7.04,
   cutout: "/diego-portal-cutout.webp",
   landing: "/diego-landing.jpg",
+  // phones: their own 9:16 portal and transition (MOBILE_ADDENDUM.md,
+  // MOBILE_TRANSITION.md), every file on the same 9:16 stage
+  phone: {
+    loop: "/diego-portal-loop-mobile.mp4",
+    loopWebm: "/diego-portal-loop-mobile.webm",
+    loopPoster: "/diego-portal-poster-mobile.webp",
+    transition: "/diego-transition-mobile.mp4",
+    transitionWebm: "/diego-transition-mobile.webm",
+    transitionFirst: "/diego-transition-mobile-first.webp",
+    transitionDuration: 5.04,
+    cutout: "/diego-portal-cutout-mobile.webp",
+    landing: "/diego-landing-mobile.jpg",
+  },
 };
 
 // Diego's story: the About page and the Home world's chapters (after the

@@ -8,18 +8,18 @@
 // uv = u0 + screenUv * us. Pixels the canvas never shows are never shaded.
 //
 // Everything is a pure function of the times passed to `render`, so the
-// desktop scroll-scrub can run it backwards.
+// desktop scroll-scrub can run it backwards. Phones run the same shaders on
+// their 9:16 stage, with their own star, aspect and times (TIMING.phone).
 
-export const STAR = [0.5006, 0.0829];
-
-// The prototype's Tune panel, at the approved defaults.
-export const P = {
-  dissolve: 0.8, // fade-out length (s)
-  travel: 1.5, // stardust drift time (s)
+// The prototype's Tune panel, at the approved defaults, as one config per
+// device. Phones play their own 5.04s 9:16 clip (MOBILE_TRANSITION.md,
+// measured): the flare is gone (~1.64s) before the first leaves cross the
+// star (~1.62–1.75s), and the reveal starts just after the clearing opens
+// (~3.0s). Births spread over dissolve × 0.9; the flare builds from
+// travel × 0.6 and peaks at dissolve × 0.9 + travel.
+const LOOK = {
   portalGlow: 0, // extra star glow on the portal
   absorbGlow: 1.0, // star flare as he merges
-  start: 4.4, // reveal starts at (s, flight clock)
-  dur: 4.0, // reveal duration (s)
   fadeFrom: 0.3, // reveal starting opacity
   swirl: 0.15,
   twist: 4,
@@ -28,7 +28,32 @@ export const P = {
   rim: 0.3, // edge light
   flare: 0.25, // star flare at the clearing
 };
-export const REVEAL_END = P.start + P.dur + 0.2; // 8.6: the layered world takes over
+export const TIMING = {
+  // 16:9 stage, 7.04s clip
+  desktop: {
+    ...LOOK,
+    star: [0.5006, 0.0829],
+    aspect: 16 / 9,
+    dissolve: 0.8, // births over the first 0.72s
+    travel: 1.5, // flare builds from 0.9s, peaks at 2.22s
+    flareFade: 0.4,
+    start: 4.4, // reveal starts (flight clock)
+    dur: 4.0, // reveal ends 8.4s; the world takes over at 8.6s
+  },
+  // 9:16 stage, 5.04s clip
+  phone: {
+    ...LOOK,
+    star: [0.5, 0.2435],
+    aspect: 9 / 16,
+    dissolve: 0.6, // births over the first 0.54s
+    travel: 0.85, // flare builds from 0.51s, peaks at 1.39s
+    flareFade: 0.25, // gone by ~1.64s, as the leaves arrive
+    start: 3.1, // just after the clearing opens
+    dur: 3.0, // ends ~6.1s; the world takes over at ~6.3s
+  },
+};
+// the layered world takes over 0.2s after the reveal ends
+export const revealEnd = (P) => P.start + P.dur + 0.2;
 export const PARTICLES = 109;
 
 const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * x));
@@ -36,15 +61,15 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 // The timeline, as numbers (no GL): shared by the shader path and the
 // no-WebGL fallback. dt: seconds since the dissolve began; ft: the flight
-// clock (the video's time, carried on past its end).
-export function timeline(dt, ft) {
+// clock (the video's time, carried on past its end); P: the device's TIMING.
+export function timeline(dt, ft, P) {
   const dprog = clamp01(dt / P.dissolve);
-  const peak = P.dissolve * 0.9 + P.travel; // 2.22
-  const a0 = P.travel * 0.6; // 0.9
-  const glow = dt > 0 ? 0.35 * P.portalGlow + P.absorbGlow * ease(clamp01((dt - a0) / (peak - a0))) * (1 - ease((dt - peak) / 0.4)) : 0.35 * P.portalGlow;
+  const peak = P.dissolve * 0.9 + P.travel;
+  const a0 = P.travel * 0.6;
+  const glow = dt > 0 ? 0.35 * P.portalGlow + P.absorbGlow * ease(clamp01((dt - a0) / (peak - a0))) * (1 - ease((dt - peak) / P.flareFade)) : 0.35 * P.portalGlow;
   const R = ease((ft - P.start) / P.dur) * 1.35;
   const fl = P.flare * clamp01((ft - (P.start - 0.6)) / 0.6) * (1 - ease((ft - P.start - 0.4) / 1.4));
-  const dustOn = dt > 0 && dt < P.dissolve * 0.9 + P.travel;
+  const dustOn = dt > 0 && dt < peak;
   return { dprog, glow, R, fl, dustOn };
 }
 
@@ -80,11 +105,11 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 uv;uniform sampler2D tex;uniform vec2 star;uniform float R,rough,rim,time,flare,glow,fadeFrom,swirl,twist,fracAmt;
+varying vec2 uv;uniform sampler2D tex;uniform vec2 star;uniform float asp0,R,rough,rim,time,flare,glow,fadeFrom,swirl,twist,fracAmt;
 #define ARMS 6
 ${NOISE}
 void main(){
-  vec2 asp=vec2(16./9.,1.);vec2 d=(uv-star)*asp;float dist=length(d);float ang=atan(d.y,d.x);
+  vec2 asp=vec2(asp0,1.);vec2 d=(uv-star)*asp;float dist=length(d);float ang=atan(d.y,d.x);
   vec2 q=uv;
   float water=smoothstep(.6,.7,uv.y)*smoothstep(.95,.85,uv.y);q.x+=water*.001*sin(uv.y*140.+time*1.6);
   vec4 c=texture2D(tex,q);
@@ -115,12 +140,14 @@ void main(){
 }`;
 
 // JS copy of the prototype's particle seeding: 109 specks born on random
-// opaque pixels of Diego's cutout (sampled at 480x270), each with a random
+// opaque pixels of Diego's cutout (sampled at 480x270, or 270x480 on phones), each with a random
 // birth moment and seed. Fixed for the visit, so scrubbing back and forth
 // replays the same dust.
 function seedParticles(img) {
-  const w = 480;
-  const h = 270;
+  // 480 on the long side (the prototype's 480x270 on the 16:9 stage)
+  const land = img.width >= img.height;
+  const w = land ? 480 : 270;
+  const h = land ? 270 : 480;
   const oc = document.createElement("canvas");
   oc.width = w;
   oc.height = h;
@@ -252,10 +279,12 @@ export function createIntroGL(canvas, { onLost } = {}) {
       blank = true;
     },
     // win: { u0: [x, y], us: [x, y] } the screen's window onto the stage (uv)
-    // dt, ft: the timeline clocks; T: wall time (twinkle, swirl motion)
-    render({ dt, ft, T, win, dpr }) {
+    // dt, ft: the timeline clocks; T: wall time (twinkle, swirl motion);
+    // P: the device's TIMING (star, stage aspect and every time)
+    render({ dt, ft, T, win, dpr, P }) {
       if (lost) return;
-      const { dprog, glow, R, fl, dustOn } = timeline(dt, ft);
+      const { dprog, glow, R, fl, dustOn } = timeline(dt, ft, P);
+      const STAR = P.star;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -279,7 +308,7 @@ export function createIntroGL(canvas, { onLost } = {}) {
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
         gl.useProgram(pP);
         gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
-        const st = 28;
+        const st = 28; // bytes per speck
         [["src", 2, 0], ["th", 1, 8], ["col", 3, 12], ["seed", 1, 24]].forEach(([k, s, o]) => {
           const l = A[k];
           if (l < 0) return;
@@ -306,6 +335,7 @@ export function createIntroGL(canvas, { onLost } = {}) {
         gl.uniform2f(loc(pR, "u0"), u0x, u0y);
         gl.uniform2f(loc(pR, "us"), usx, usy);
         gl.uniform2f(loc(pR, "star"), STAR[0], STAR[1]);
+        gl.uniform1f(loc(pR, "asp0"), P.aspect);
         gl.uniform1f(loc(pR, "R"), R);
         gl.uniform1f(loc(pR, "rough"), P.rough);
         gl.uniform1f(loc(pR, "rim"), P.rim);

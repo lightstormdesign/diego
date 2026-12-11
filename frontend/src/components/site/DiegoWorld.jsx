@@ -6,7 +6,7 @@ import { JoinListButton } from "@/components/site/Forms";
 import { useTilt } from "@/hooks/useTilt";
 import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_BUTTON, PORTAL_PROMPT_DESKTOP, WORLD } from "@/data/site";
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
-import { createIntroGL, REVEAL_END, timeline } from "@/components/site/home/introGL";
+import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
 
 // Diego's Home: the portal, the flight into his world, the drift up to the
@@ -22,6 +22,11 @@ import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWo
 //   t = 8.6     the layered world takes over, pixel for pixel
 //   +1.0s hold  then the camera drifts up to the star (3.6s, cosine) while
 //               the hero fades in; then the scroll world is free
+//
+// Those are the 16:9 times. Phones (touch screens in portrait) have their own
+// 9:16 stage and a 5.04s clip, retimed from Trevor's measurements: the flare
+// peaks at 1.39s, the reveal starts at 3.1s, the world takes over at 6.3s
+// (TIMING in introGL.js; MOBILE_ADDENDUM.md, MOBILE_TRANSITION.md).
 //
 // Two drivers (Sierra's split): on computers t is the scroll position of a
 // tall pinned track (scrolling scrubs the flight, both ways, the video's
@@ -54,13 +59,45 @@ const WARM_DELAY_MS = 800;
 const WARM_FALLBACK_MS = 3500;
 const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
 const CROSSFADE = 0.25; // loop -> flight
-const FLIGHT_END = MEDIA.transitionDuration; // 7.04
-const PULL = [0.8, 2.4]; // portrait: the pull-back from the stage to the whole world
+const PULL = [0.8, 2.4]; // a portrait computer window: the pull-back from the stage to the whole world
 const OVERSCAN = 0.04; // the world eases in this much (toward the star) over the drift, so parallax never shows an edge
 const TILT_X = 0.014; // of the screen's width, nearest layer, full tilt
 const TILT_Y = 0.006; // of its height
 const TILT_EASE = 0.06;
-const C0 = WORLD.landing;
+
+// Phones (touch screens in portrait) get their own 9:16 stage, portal, clip,
+// landing frame, camera and timings (MOBILE_ADDENDUM.md, MOBILE_TRANSITION.md).
+// Computers and landscape tablets keep the 16:9 set.
+const isPhone = (W, H) => !DESKTOP && W < H;
+// everything that differs between the two, from a layout
+const kit = (L) => {
+  const M = L.phone ? MEDIA.phone : MEDIA;
+  const P = L.phone ? TIMING.phone : TIMING.desktop;
+  return { M, P, FLIGHT_END: M.transitionDuration, REVEAL_END: revealEnd(P) };
+};
+
+// Fireflies over the flight (MOBILE_ADDENDUM.md §6): a few, slow, low in the
+// jungle, never near the star (x, y in % of the stage; drift in world em).
+// The clip has none on purpose. They come in once the push is underway and,
+// after the swap, ride with the world while its own fireflies take over.
+const INTRO_FIREFLIES = {
+  desktop: [
+    [12, 78, 14, -8, 0, 17], [27, 88, -10, -9, -6, 21], [38, 70, 12, -10, -11, 19], [61, 84, -12, -7, -3, 23],
+    [74, 72, 10, -11, -9, 18], [86, 86, -14, -8, -14, 22], [50, 93, 9, -12, -16, 20],
+  ],
+  phone: [
+    [16, 74, 12, -9, 0, 16], [34, 86, -10, -10, -7, 20], [70, 70, -12, -8, -4, 18], [84, 82, -9, -11, -11, 21],
+    [52, 92, 10, -12, -14, 19], [24, 62, 11, -8, -9, 22],
+  ],
+};
+const IntroFireflies = ({ phone }) =>
+  INTRO_FIREFLIES[phone ? "phone" : "desktop"].map(([x, y, fx, fy, delay, dur], i) => (
+    <span
+      key={i}
+      className="lw-firefly absolute"
+      style={{ left: `${x}%`, top: `${y}%`, marginLeft: "-0.275em", marginTop: "-0.275em", "--fx": `${fx}em`, "--fy": `${fy}em`, animationDelay: `${delay}s`, animationDuration: `${dur}s` }}
+    />
+  ));
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
@@ -75,11 +112,12 @@ const ramp = (t) => {
   return v * (t - RAMP / 2);
 };
 
-// The flight video: the 9:16 phone cut when it exists, else the 16:9 one.
-const pickTransition = (portrait, scrub) => {
+// The flight video: computers scrub the all-intra 16:9 copy; phones play
+// their 9:16 clip; landscape tablets the 16:9 one.
+const pickTransition = (phone, scrub) => {
   if (scrub) return NO_H264 ? MEDIA.transitionWebm : MEDIA.transitionScrub;
-  if (portrait && MEDIA.transitionMobile) return NO_H264 && MEDIA.transitionMobileWebm ? MEDIA.transitionMobileWebm : MEDIA.transitionMobile;
-  return NO_H264 ? MEDIA.transitionWebm : MEDIA.transition;
+  const M = phone ? MEDIA.phone : MEDIA;
+  return NO_H264 ? M.transitionWebm : M.transition;
 };
 
 // Run cb once the video has actually put a frame on screen (a presented
@@ -173,7 +211,7 @@ const Chapter = ({ s, load }) => {
 
 // ---------------------------------------------------------------- the world
 export const DiegoWorld = () => {
-  const [lay, setLay] = useState(() => computeLayout(window.innerWidth, window.innerHeight));
+  const [lay, setLay] = useState(() => computeLayout(window.innerWidth, window.innerHeight, isPhone(window.innerWidth, window.innerHeight)));
   const [phase, setPhase] = useState("portal"); // portal | intro | world
   const [free, setFree] = useState(false); // the scroll world is ours
   const [loadLayers, setLoadLayers] = useState(false);
@@ -193,6 +231,7 @@ export const DiegoWorld = () => {
   const landingRef = useRef(null); // the no-WebGL reveal
   const canvasRef = useRef(null);
   const portalUiRef = useRef(null);
+  const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
   const hintRef = useRef(null);
   const veilRef = useRef(null);
@@ -224,6 +263,7 @@ export const DiegoWorld = () => {
     water: null,
     loopPaused: false,
     blob: null,
+    blobFor: null, // the transition the blob holds
     heroShown: false,
     heroOff: false,
     freeAt: 0,
@@ -232,6 +272,7 @@ export const DiegoWorld = () => {
 
   const total = WORLD.layers.length + 2; // + the jaguar's two copies
   const portrait = lay.portrait;
+  const { M: media } = kit(lay);
 
   // ---- the page: Home scrolls inside its own frame
   useEffect(() => {
@@ -244,7 +285,13 @@ export const DiegoWorld = () => {
     let raf = 0;
     const onResize = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setLay(computeLayout(window.innerWidth, window.innerHeight)));
+      raf = requestAnimationFrame(() => {
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+        // the stage can't change shape mid-flight (its clip is playing)
+        const phone = phaseRef.current === "intro" ? layRef.current.phone : isPhone(W, H);
+        setLay(computeLayout(W, H, phone));
+      });
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
@@ -265,9 +312,8 @@ export const DiegoWorld = () => {
     S.dpr = dpr;
   }, [lay, S]);
 
-  // ---- warm up: the GL, its two pictures, and the flight (into memory)
+  // ---- warm up: the GL (once)
   useEffect(() => {
-    let alive = true;
     const gl = createIntroGL(canvasRef.current, {
       onLost: () => {
         S.gl = null;
@@ -276,7 +322,32 @@ export const DiegoWorld = () => {
     });
     if (!gl) setGlFailed(true);
     S.gl = gl;
-    Promise.all([loadImage(MEDIA.cutout), loadImage(MEDIA.landing)]).then(([cut, land]) => {
+    // a test hook like the prototype's: ?t=seconds into the flight
+    const q = new URLSearchParams(window.location.search).get("t");
+    if (q != null && !Number.isNaN(parseFloat(q))) {
+      S.test = parseFloat(q);
+      // ...and a script can step it (frame-exact recordings of the flight)
+      window.__diegoSetT = (v) => {
+        S.test = v;
+      };
+    }
+    return () => {
+      S.gl?.destroy();
+      S.gl = null;
+      if (S.blob) URL.revokeObjectURL(S.blob);
+    };
+  }, [S]);
+
+  // ---- warm up, per stage (16:9 or the phone's 9:16): the GL's two
+  // pictures, and the flight fetched whole into memory a moment after the
+  // portal is up (Sierra, Burnell): no network seeks, no stall mid-flight.
+  // Runs again if a phone turns before the tap.
+  const stagePhone = lay.phone;
+  useEffect(() => {
+    if (phaseRef.current !== "portal") return undefined;
+    let alive = true;
+    const M = stagePhone ? MEDIA.phone : MEDIA;
+    Promise.all([loadImage(M.cutout), loadImage(M.landing)]).then(([cut, land]) => {
       if (!alive || !S.gl) return;
       try {
         if (cut) S.gl.setDiego(cut);
@@ -286,26 +357,28 @@ export const DiegoWorld = () => {
         setGlFailed(true);
       }
     });
-    // the flight, fetched whole a moment after the portal is up (Sierra,
-    // Burnell): no network seeks while scrubbing, no stall mid-flight
-    const src = pickTransition(window.innerWidth < window.innerHeight, DESKTOP);
+    const src = pickTransition(stagePhone, DESKTOP);
     let warmed = false;
     const warm = () => {
       if (warmed || !alive) return;
       warmed = true;
-      fetch(src)
-        .then((r) => (r.ok ? r.blob() : null))
-        .then((b) => {
-          if (!alive || !b) return;
-          S.blob = URL.createObjectURL(b);
-          const v = flightRef.current;
-          // only if nothing has started on the network copy
-          if (v && !v.getAttribute("src")) {
-            v.src = S.blob;
-            v.load();
-          }
-        })
-        .catch(() => {});
+      if (S.blobFor !== src) {
+        fetch(src)
+          .then((r) => (r.ok ? r.blob() : null))
+          .then((b) => {
+            if (!alive || !b) return;
+            if (S.blob) URL.revokeObjectURL(S.blob);
+            S.blob = URL.createObjectURL(b);
+            S.blobFor = src;
+            const v = flightRef.current;
+            // only if nothing has started on the network copy
+            if (v && !v.getAttribute("src")) {
+              v.src = S.blob;
+              v.load();
+            }
+          })
+          .catch(() => {});
+      }
       if (DESKTOP) setLoadLayers(true);
     };
     const loop = loopRef.current;
@@ -314,19 +387,20 @@ export const DiegoWorld = () => {
       clearTimeout(warmT);
       warmT = setTimeout(warm, WARM_DELAY_MS);
     };
-    loop?.addEventListener("playing", onPlaying, { once: true });
-    // a test hook like the prototype's: ?t=seconds into the flight
-    const q = new URLSearchParams(window.location.search).get("t");
-    if (q != null && !Number.isNaN(parseFloat(q))) S.test = parseFloat(q);
+    if (loop && !loop.paused && loop.readyState >= 3) onPlaying();
+    else loop?.addEventListener("playing", onPlaying, { once: true });
+    // a flight element still holding the other stage's clip: drop it
+    const v = flightRef.current;
+    if (v && v.getAttribute("src") && v.getAttribute("src") !== S.blob) {
+      v.removeAttribute("src");
+      v.load();
+    }
     return () => {
       alive = false;
       clearTimeout(warmT);
       loop?.removeEventListener("playing", onPlaying);
-      S.gl?.destroy();
-      S.gl = null;
-      if (S.blob) URL.revokeObjectURL(S.blob);
     };
-  }, [S]);
+  }, [S, stagePhone]);
 
   // ---- the world's water (once its layers are in)
   useEffect(() => {
@@ -360,16 +434,18 @@ export const DiegoWorld = () => {
     S.endedAt = 0;
     S.lastVT = -1;
     S.lastVTAt = performance.now();
+    const L = layRef.current;
     if (REDUCE) {
       // no flight: the world fades in, already at the star
       S.broken = true;
-      S.tapAt -= REVEAL_END;
+      S.tapAt -= kit(L).REVEAL_END;
       setLoadLayers(true);
       setPhase("intro");
       return;
     }
     if (v) {
-      if (!v.getAttribute("src")) v.src = S.blob || pickTransition(window.innerWidth < window.innerHeight, false);
+      const src = pickTransition(L.phone, false);
+      if (!v.getAttribute("src")) v.src = S.blobFor === src ? S.blob : src;
       v.currentTime = 0;
       const p = v.play();
       if (p && p.catch) p.catch(() => (S.broken = true));
@@ -398,7 +474,8 @@ export const DiegoWorld = () => {
       if (phase === "portal" && sc.scrollTop > 2) {
         const v = flightRef.current;
         if (v && !v.getAttribute("src")) {
-          v.src = S.blob || pickTransition(false, true);
+          const src = pickTransition(false, true);
+          v.src = S.blobFor === src ? S.blob : src;
           v.load();
         }
         setPhase("intro");
@@ -449,10 +526,26 @@ export const DiegoWorld = () => {
     let glCleared = false;
     let shownWorld = -1;
     let loadLayersNow = false;
+    let fliesOp = -1;
+    // the fireflies over the flight: opacity, and (after the swap) riding
+    // with the clearing's depth as the camera drifts
+    const setFlies = (op, y) => {
+      const el = fliesRef.current;
+      if (!el) return;
+      const o = Math.round(op * 100) / 100;
+      if (o !== fliesOp) {
+        fliesOp = o;
+        el.style.opacity = String(o);
+        el.style.visibility = o > 0 ? "visible" : "hidden";
+      }
+      if (o > 0) el.firstChild.style.transform = `translate3d(0,${y.toFixed(2)}px,0)`;
+    };
 
     const frame = (nowMs) => {
       raf = requestAnimationFrame(frame);
       const L = layRef.current;
+      const { P: TIM, FLIGHT_END, REVEAL_END } = kit(L);
+      const C0 = L.cam.landing;
       const now = nowMs / 1000;
       const dts = Math.min(0.1, (nowMs - last) / 1000);
       last = nowMs;
@@ -467,7 +560,7 @@ export const DiegoWorld = () => {
         const v = flightRef.current;
         if (v && t > 0) {
           if (!v.getAttribute("src")) {
-            v.src = pickTransition(L.portrait, DESKTOP);
+            v.src = pickTransition(L.phone, DESKTOP);
             v.load();
           }
           if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - Math.min(t, FLIGHT_END - 0.05)) > 0.03) v.currentTime = Math.min(t, FLIGHT_END - 0.05);
@@ -541,7 +634,9 @@ export const DiegoWorld = () => {
         }
         if (S.broken && v) v.style.opacity = "0";
         if (portalUiRef.current) portalUiRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
-        const tl = timeline(t, ft);
+        // fireflies: in once the push is underway (both ways on the scrub)
+        setFlies(seg(t, 0.3, 1.3), 0);
+        const tl = timeline(t, ft, TIM);
         // Diego: his own image at rest; the shader dissolves him
         if (cutoutRef.current) {
           const on = S.gl && S.gl.hasDiego ? (t > 0 ? 0 : 1) : 1 - tl.dprog;
@@ -549,7 +644,7 @@ export const DiegoWorld = () => {
         }
         if (S.gl && S.gl.ready) {
           if (t > 0 || ft > 0) {
-            S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr });
+            S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr, P: TIM });
             glCleared = false;
           } else if (!glCleared) {
             S.gl.clear();
@@ -577,7 +672,7 @@ export const DiegoWorld = () => {
       // ---------- the world
       if (!swapped) return;
       const ws = now - S.swapAt;
-      const pullS = L.portrait && !REDUCE ? PULL[1] + 0.2 : 0;
+      const pullS = L.portrait && !L.phone && !REDUCE ? PULL[1] + 0.2 : 0;
       const holdS = REDUCE ? 0 : WORLD.holdS;
       const driftS = REDUCE ? 0.01 : WORLD.driftS;
       const driftAt = Math.max(holdS, pullS);
@@ -588,7 +683,7 @@ export const DiegoWorld = () => {
       }
       // the GL holds the reveal's last frame under the fade-in, then rests
       if (S.gl && S.gl.ready) {
-        if (fade < 1) S.gl.render({ dt: 99, ft: REVEAL_END, T, win: L.win, dpr: S.dpr });
+        if (fade < 1) S.gl.render({ dt: 99, ft: REVEAL_END, T, win: L.win, dpr: S.dpr, P: TIM });
         else if (!glCleared) {
           S.gl.clear();
           glCleared = true;
@@ -604,13 +699,15 @@ export const DiegoWorld = () => {
       }
       // the camera: hold, then drift up to the star
       const unitsTall = L.H / L.world.k;
-      const camBottom = Math.min(WORLD.bottom, Math.max(WORLD.hero + 150, WORLD.canvasH - 0.8 * unitsTall));
+      const camHero = L.cam.hero;
+      // phones: measured (the dark floor, no gaps); otherwise never past the painting
+      const camBottom = L.phone ? L.cam.bottom : Math.min(L.cam.bottom, Math.max(camHero + 150, WORLD.canvasH - 0.8 * unitsTall));
       const descentPx = (DESCENT_SVH / 100) * L.H;
       let cam;
       let rq = 0; // the descent's progress (eased), 0 until the world is free
       const dr = seg(ws, driftAt, driftAt + driftS);
       if (dr < 1) {
-        cam = C0 + (WORLD.hero - C0) * ease(dr);
+        cam = C0 + (camHero - C0) * ease(dr);
         if (!S.heroShown && ws >= driftAt) {
           S.heroShown = true;
           setHeroOn(true);
@@ -630,7 +727,7 @@ export const DiegoWorld = () => {
         if (Math.abs(target - S.ys) < 0.3) S.ys = target;
         const q = clamp01(S.ys / descentPx);
         rq = ramp(q);
-        cam = WORLD.hero + (camBottom - WORLD.hero) * rq;
+        cam = camHero + (camBottom - camHero) * rq;
         // the hero leaves as the descent begins; Scroll to explore with it
         const off = S.ys > L.H * 0.06;
         if (off !== S.heroOff) {
@@ -652,7 +749,7 @@ export const DiegoWorld = () => {
       }
       // overscan, parallax and tilt grow in with the drift
       const ov = REDUCE ? 1 : ease(dr);
-      const pull = L.portrait && !REDUCE ? 1 - ease(seg(ws, PULL[0], PULL[1])) : 0;
+      const pull = L.portrait && !L.phone && !REDUCE ? 1 - ease(seg(ws, PULL[0], PULL[1])) : 0;
       const ps = 1 + (L.pull.s - 1) * pull;
       const px = L.pull.x * pull;
       const py = L.pull.y * pull;
@@ -671,7 +768,7 @@ export const DiegoWorld = () => {
       for (const Ly of WORLD.layers) {
         const el = layerRefs.current[Ly.key];
         if (!el) continue;
-        const off = layerOffset(cam, Ly.depth);
+        const off = layerOffset(cam, Ly.depth, C0);
         const y = (Ly.y / WORLD.scale - off) * k;
         const dn = (Ly.depth - 0.45) / (1.7 - 0.45);
         const x = REDUCE ? 0 : -S.tiltX * TILT_X * L.W * dn * ov;
@@ -696,6 +793,9 @@ export const DiegoWorld = () => {
           }
         }
       }
+      // the flight's fireflies hand over to the world's (in with the world's
+      // fade), riding with the clearing as the camera drifts
+      setFlies(1 - seg(ws, 1.0, 3.5), (C0 - layerOffset(cam, 1.15, C0)) * k);
       // the clouds drift sideways, slowly (solid, no fade)
       const clouds = layerImgRefs.current.clouds;
       if (clouds && !REDUCE) clouds.style.transform = `translate3d(${(Math.sin(T * 0.07) * 0.012 * L.world.width).toFixed(2)}px,0,0)`;
@@ -741,6 +841,7 @@ export const DiegoWorld = () => {
       {
         <div ref={stageRef} className="pointer-events-none absolute" style={stageStyle}>
           <video
+            key={lay.phone ? "phone" : "wide"}
             ref={loopRef}
             className="absolute inset-0 h-full w-full object-cover"
             muted
@@ -748,17 +849,17 @@ export const DiegoWorld = () => {
             playsInline
             autoPlay
             preload="auto"
-            poster={MEDIA.loopPoster}
+            poster={media.loopPoster}
             aria-hidden
           >
-            {NO_H264 ? null : <source src={MEDIA.loop} type="video/mp4" />}
-            <source src={MEDIA.loopWebm} type="video/webm" />
+            {NO_H264 ? null : <source src={media.loop} type="video/mp4" />}
+            <source src={media.loopWebm} type="video/webm" />
           </video>
-          <video ref={flightRef} className="absolute inset-0 h-full w-full object-cover" muted playsInline preload="auto" poster="/diego-transition-first.webp" style={{ opacity: 0 }} aria-hidden />
+          <video ref={flightRef} className="absolute inset-0 h-full w-full object-cover" muted playsInline preload="auto" poster={media.transitionFirst || "/diego-transition-first.webp"} style={{ opacity: 0 }} aria-hidden />
           {/* iOS: a near-invisible layer over playing video keeps it composited */}
           <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.012)" }} />
-          <img ref={landingRef} src={glFailed ? MEDIA.landing : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
-          <img ref={cutoutRef} src={MEDIA.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />
+          <img ref={landingRef} src={glFailed ? media.landing : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
+          <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />
         </div>
       }
 
@@ -775,7 +876,7 @@ export const DiegoWorld = () => {
               width: worldW,
               height: (Ly.h / 1920) * worldW,
               fontSize: `${(worldW / 1920) * 10}px`,
-              transform: `translate3d(0,${((Ly.y / WORLD.scale - C0) * lay.world.k).toFixed(2)}px,0)`,
+              transform: `translate3d(0,${((Ly.y / WORLD.scale - lay.cam.landing) * lay.world.k).toFixed(2)}px,0)`,
             }}
           >
             {loadLayers && (
@@ -803,6 +904,16 @@ export const DiegoWorld = () => {
         {/* the forest floor darkens a little more under the story */}
         <div ref={veilRef} className="absolute inset-0 bg-[#03040a]" style={{ opacity: 0 }} />
       </div>
+
+      {/* fireflies over the flight (the clip has none), handed over to the
+          world's own after the swap */}
+      {!REDUCE && (
+        <div ref={fliesRef} aria-hidden className="pointer-events-none absolute" style={{ ...stageStyle, fontSize: `${(lay.world.width / 1920) * 10}px`, opacity: 0, visibility: "hidden" }}>
+          <div className="absolute inset-0">
+            <IntroFireflies phone={lay.phone} />
+          </div>
+        </div>
+      )}
 
       {/* the dissolve, the stardust, the star, the reveal */}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />

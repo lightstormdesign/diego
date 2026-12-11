@@ -320,16 +320,7 @@ export class WaterFX {
     const [wf, st] = await Promise.all([loadImg("/diego-mask-waterfall.png"), loadImg("/diego-mask-stream.png")]);
     this.masks = { waterfall: wf, stream: st };
     const s = this.scale;
-    const size = (el, w, h) => {
-      if (!el) return;
-      el.width = Math.max(1, Math.round(w * s));
-      el.height = Math.max(1, Math.round(h * s));
-    };
-    const r = this.refs.current;
     const W = WORLD.water;
-    size(r.lake, W1920, 330);
-    size(r.stream, W.stream.w, W.stream.h);
-    size(r.waterfall, W.waterfall.w, W.waterfall.h);
     this.streaks = streakTexture(Math.round(W.waterfall.w * s), Math.round(W.waterfall.h * s));
     this.glints = glintTexture(Math.round(W.stream.w * s), Math.round(W.stream.h * s));
     this.ready = true;
@@ -342,6 +333,21 @@ export class WaterFX {
     const T = now / 1000; // the same clock as the reveal shader's `time`
     const r = this.refs.current;
     const s = this.scale;
+    // the canvases mount with the world (after init may have run): size each
+    // one the first time it's drawn, or it draws stretched at 300x150
+    const W = WORLD.water;
+    const fit = (el, w, h) => {
+      if (!el) return;
+      const cw = Math.max(1, Math.round(w * s));
+      const ch = Math.max(1, Math.round(h * s));
+      if (el.width !== cw || el.height !== ch) {
+        el.width = cw;
+        el.height = ch;
+      }
+    };
+    fit(r.lake, W1920, 330);
+    fit(r.stream, W.stream.w, W.stream.h);
+    fit(r.waterfall, W.waterfall.w, W.waterfall.h);
     // ---- lake: the reveal's shimmer, row by row (2px bands)
     const lakeImg = this.layerImgs.lake;
     if (r.lake && this.visible.lake && lakeImg && lakeImg.complete && lakeImg.naturalWidth) {

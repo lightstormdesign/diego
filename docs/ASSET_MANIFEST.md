@@ -16,6 +16,19 @@ The masters live on the `source-archive` branch under `assets/`. Run
 | `diego-landing.jpg` | `world/diego-world-landing-frame.jpg` | The painted reveal's picture |
 | `diego-og.jpg` | Same, cropped 1200×630 | Social share image |
 
+## Home: phones (9:16 stage)
+These come from `assets/mobile/`; see `docs/MOBILE_ADDENDUM.md`.
+
+| Site file | Master | Notes |
+|---|---|---|
+| `diego-portal-loop-mobile.mp4` / `.webm` | `mobile/video/diego-portal-loop-mobile.*` | 608×1080 for now; a 1080×1920 re-export will replace it under the same name |
+| `diego-portal-poster-mobile.webp` | `mobile/portal/portal-mobile-background-still.png` | |
+| `diego-portal-cutout-mobile.webp` | `portal/diego-portal-cutout.png` | Cropped to its box, placed at 193, 660, 829×1260 on the 1080×1920 stage (checked against the preview: 1.6/255) |
+| `diego-transition-mobile.mp4` / `.webm` | `mobile/video/diego-transition-mobile.mp4` | Re-encoded with a keyframe every second (the clip had two), bt709, faststart. The original with audio is on `source-archive` only |
+| `diego-transition-mobile-first.webp` | `mobile/video/transition-mobile-first-frame.png` | Poster |
+| `diego-transition-mobile-last.webp` | `mobile/video/transition-mobile-last-frame.png` | Not referenced by the site yet; kept for checks |
+| `diego-landing-mobile.jpg` | `mobile/world/diego-world-landing-frame-mobile.jpg` | What the phone reveal paints in |
+
 ## Home: the layered world
 | Site file | Master |
 |---|---|

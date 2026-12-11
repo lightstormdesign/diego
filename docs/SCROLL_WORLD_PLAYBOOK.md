@@ -6,6 +6,11 @@ model, and the timings come from Trevor's approved prototype (`prototype/index.h
 the build package). Soleil's playbook covers the rules learned before this build. This
 one records what is specific to Diego's world.
 
+There are two stages. Computers and landscape tablets use the 16:9 stage. Touch screens in
+portrait use the phone's own 9:16 stage, with its own loop, clip, landing frame, camera and
+timings. The phone plan is in `docs/MOBILE_ADDENDUM.md` and `docs/MOBILE_TRANSITION.md`,
+which replace the brief's original phone section (cover-fit 16:9 plus a pull-back).
+
 ---
 
 ## 1. Where everything lives
@@ -13,10 +18,10 @@ one records what is specific to Diego's world.
 | What | File |
 |---|---|
 | The whole experience: portal, intro timeline, swap, drift, hero, descent, chapters, frame loop | `frontend/src/components/site/DiegoWorld.jsx` |
-| WebGL intro (dissolve, specks, star flare, painted reveal), plus the 2D fallback | `frontend/src/components/site/home/introGL.js` |
-| Stage and world framing (16:9 stage centred on the star; portrait pull-back) | `frontend/src/components/site/home/layout.js` |
+| WebGL intro (dissolve, specks, star flare, painted reveal) and `TIMING`, one config per device | `frontend/src/components/site/home/introGL.js` |
+| Stage and world framing (16:9 stage; the phone's 9:16 stage; a narrow computer window's pull-back) | `frontend/src/components/site/home/layout.js` |
 | Living elements (stars, birds, water, mist, moths, fireflies, glows, the jaguar) | `frontend/src/components/site/home/LivingWorld.jsx` |
-| Layer list, depths, media paths, camera stops | `frontend/src/data/site.js` (`WORLD`, `INTRO_MEDIA`) and `frontend/src/data/worldLayers.json` |
+| Layer list, depths, media paths, camera stops (`WORLD.phone`, `INTRO_MEDIA.phone` for phones) | `frontend/src/data/site.js` (`WORLD`, `INTRO_MEDIA`) and `frontend/src/data/worldLayers.json` |
 | Phone tilt and mouse parallax | `frontend/src/hooks/useTilt.js` |
 | Home CSS (`.world-*`, `.lw-*`, `.portal-*`) | `frontend/src/index.css` |
 | Web copies of the media | `frontend/public/diego-*` |
@@ -27,23 +32,43 @@ one records what is specific to Diego's world.
 ## 2. The flow
 
 1. **Portal.** The loop video plays with Diego's cutout over it. The North Star is locked at
-   (0.5006, 0.0829) of the painting.
+   (0.5006, 0.0829) of the 16:9 stage and at (0.5, 0.2435) of the phone stage. On phones
+   Diego is the same cutout, placed at left 193, top 660, 829×1260 on a 1080×1920 stage.
+   His feet run off the bottom. It is baked into `diego-portal-cutout-mobile.webp` (the
+   full stage) so the dissolve and the stardust work unchanged.
    - Computers: no button. A script line, "Scroll to follow the North Star", and a
      scroll indicator.
    - Phones and tablets: a "Follow the North Star" pill.
-2. **Flight.** This is one timeline of a virtual time `t`:
-   - `t = 0`: the loop crossfades to the flight (0.25s), then pauses.
-   - Diego dissolves (0.8s) into 109 specks that drift into the star (1.5s).
-   - The star flares: peak at 2.22s, gone by 2.62s.
-   - At 4.4s the painted reveal spreads out from the star (4.0s).
+2. **Flight.** This is one timeline of a virtual time `t`. At `t = 0` the loop crossfades
+   to the flight (0.25s), then pauses. Each device's times are in `TIMING` (`introGL.js`):
+
+   | | Computers (7.04s clip) | Phones (5.04s clip) |
+   |---|---|---|
+   | Dissolve | 0.8s | 0.6s |
+   | Specks born over | 0.72s | 0.54s |
+   | Specks travel | 1.5s | 0.85s |
+   | Flare builds from | 0.9s | 0.51s |
+   | Flare peak | 2.22s | 1.39s |
+   | Flare fade | 0.4s | 0.25s (gone ~1.64s, before the leaves cross the star at ~1.62–1.75s) |
+   | Reveal starts | 4.4s | 3.1s (as the clearing opens) |
+   | Reveal length | 4.0s | 3.0s |
+   | Swap | 8.6s | 6.3s |
+
+   The reveal's look (swirl, twist, roughness, fractal light, rim, opacity ramp, clearing
+   flare) is the same on both. The shader's distance aspect follows the stage (16/9 or
+   9/16).
+   - **Fireflies:** a few slow ones drift low over the flight once the push is underway
+     (never near the star). The clip has none on purpose. After the swap they ride with
+     the clearing and fade out over 1–3.5s while the world's own fireflies take over.
    - Computers: `t = scroll progress × 8.6`, eased, both ways. The video's
      `currentTime = min(t, 7.04)`.
    - Phones: `t` is the video's own clock after the tap (wall clock once it ends).
-3. **Swap (8.6s).** The layered world replaces the reveal pixel for pixel. Layers get at
+3. **Swap (8.6s; phones 6.3s).** The layered world replaces the reveal pixel for pixel. Layers get at
    most 6s to arrive. Meanwhile the reveal's last frame holds, because it is the same
    picture.
-4. **Pull-back (portrait only, 0.8–2.4s after the swap).** The 16:9 stage eases out to the
-   portrait world (nearly full width, see §3).
+4. **Pull-back (only in a narrow computer window, 0.8–2.4s after the swap).** The 16:9
+   stage eases out to the portrait world (see §3). Phones have no pull-back: their world
+   lives in the same 9:16 box as the clip.
 5. **Drift.** Hold 1.0s, then the camera rises 3.6s (cosine) to the star.
    - The hero fades in during the drift. It has the mark, summary, script quote, intro, a
      glowing "Follow the North Star" (top right) and "Scroll to explore".
@@ -64,7 +89,13 @@ one records what is specific to Diego's world.
   the hero at 180 and the bottom at 950.
 - Depths: sky .45, clouds .55, mountains .75, lake .9, shore and jaguar 1.0, clearing
   1.15, trunk 1.3, foreground 1.5, frame 1.7.
-- Portrait: the masters are painted to about 1300 units below the hero camera and are
+- **Phones:** the stage shows a 780-unit-wide window of the canvas from x 123, so
+  `k = stageWidth / 780`. The window is 1387 units tall. The landing camera is 125: there,
+  every layer lines up into `diego-world-landing-frame-mobile.jpg`, with a mean difference
+  of 1.1/255 checked against the layer masters. The hero camera is 60; above about 51 the
+  frame layer leaves a gap at the top. The bottom camera is 865 (the dark floor; 870 leaves
+  one row short at the very bottom). Layer offset is `(125 + (cam − 125) × depth) × k`.
+- A narrow computer window: the masters are painted to about 1300 units below the hero camera and are
   near-black beneath. So the world is scaled with `k = max(W/1024, H/1300)`, but no more
   than a 20% side crop, centred on the star. Full width would end in a dead black band
   on tall phones. The descent's bottom is `min(950, max(330, canvasH − 0.8 × unitsTall))`.
@@ -74,8 +105,10 @@ one records what is specific to Diego's world.
 ## 4. Loading (Burnell's order)
 
 1. The portal comes first.
-2. The flight video is fetched whole into memory as a blob, 800ms after the loop is
-   playing (3.5s fallback).
+2. The flight video for the stage in use is fetched whole into memory as a blob, 800ms
+   after the loop is playing (3.5s fallback). If a phone turns before the tap, the stage
+   changes and the warm-up runs again for the other set. During the flight the stage is
+   locked.
 3. Phones fetch the layers when the flight ends. Computers fetch them while scrubbing.
 4. Phone guards:
    - **Stall watch:** if the video clock is stuck for 1200ms, kick it once, then go on
@@ -110,7 +143,8 @@ one records what is specific to Diego's world.
 
 ## 7. Testing
 
-- `?t=6` jumps the intro to 6s.
+- `?t=6` jumps the intro to 6s. With `?t`, `window.__diegoSetT(seconds)` steps it from a
+  script, which makes frame-exact 60fps recordings of the flight possible.
 - Playwright in this container:
   - Desktop 1440×900, iPhone 13, Pixel 7, iPad Pro 11 landscape.
   - Real touch drags through CDP `Input.dispatchTouchEvent`.

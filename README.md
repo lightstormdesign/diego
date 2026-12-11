@@ -21,7 +21,8 @@ Cloudflare Worker with static assets.
 - **Motif:** the North Star compass plus golden spirals (`SacredGeometryField.jsx`,
   `NorthStarMark.jsx`). The nav icons are hand-drawn gold line drawings
   (`NavIcons.jsx`).
-- **Home:** see `docs/SCROLL_WORLD_PLAYBOOK.md`.
+- **Home:** see `docs/SCROLL_WORLD_PLAYBOOK.md`. Phones have their own 9:16 portal, clip,
+  landing frame and camera (`docs/MOBILE_ADDENDUM.md`, `docs/MOBILE_TRANSITION.md`).
 - **Assets:** see `docs/ASSET_MANIFEST.md`. Masters are on the `source-archive` branch.
 - **Skateboarding ideas** (waiting on Diego's picks): `docs/skate-ideas.html` and
   `docs/skate-ideas.jpg`.

@@ -81,6 +81,47 @@ def stills():
     crop_h = int(w * 630 / 1200)
     land.crop((0, 0, w, crop_h)).resize((1200, 630), Image.LANCZOS).save(out("diego-og.jpg"), quality=86)
 
+# ---------------------------------------------------------------- phones (9:16)
+# MOBILE_ADDENDUM.md + MOBILE_TRANSITION.md: phones get their own 9:16 stage.
+# Masters in assets/mobile/{video,portal,world}.
+def mobile():
+    m = lambda *a: P("mobile", *a)
+    shutil.copy(m("video", "diego-portal-loop-mobile.mp4"), out("diego-portal-loop-mobile.mp4"))
+    shutil.copy(m("video", "diego-portal-loop-mobile.webm"), out("diego-portal-loop-mobile.webm"))
+    # the clip ships with keyframes at 0 and 1.58s only: re-encode like the
+    # desktop phone transition (keyframe each second, bt709, faststart), so
+    # the recovery path's seek is cheap
+    src = m("video", "diego-transition-mobile.mp4")
+    run(["ffmpeg", "-y", "-i", src, "-c:v", "libx264", "-profile:v", "high", "-level", "4.0",
+         "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "slow", "-x264-params", "keyint=24:min-keyint=12:scenecut=0",
+         "-maxrate", "6000k", "-bufsize", "9000k", *BT709, "-movflags", "+faststart", "-an", out("diego-transition-mobile.mp4")])
+    run(["ffmpeg", "-y", "-i", src, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "33",
+         "-row-mt", "1", "-g", "24", "-pix_fmt", "yuv420p", *BT709, "-an", out("diego-transition-mobile.webm")])
+    Image.open(m("portal", "portal-mobile-background-still.png")).convert("RGB").save(out("diego-portal-poster-mobile.webp"), quality=86)
+    Image.open(m("video", "transition-mobile-first-frame.png")).convert("RGB").save(out("diego-transition-mobile-first.webp"), quality=86)
+    Image.open(m("video", "transition-mobile-last-frame.png")).convert("RGB").save(out("diego-transition-mobile-last.webp"), quality=86)
+    # the reveal paints this (= the layer stack at the phone landing camera)
+    Image.open(m("world", "diego-world-landing-frame-mobile.jpg")).convert("RGB").save(out("diego-landing-mobile.jpg"), quality=90, optimize=True, progressive=True)
+    # Diego: the desktop cutout's alpha content, cropped to its box and placed
+    # at left 193, top 660, 829x1260 on the 1080x1920 stage (feet run off the
+    # bottom), so the portal <img>, the GL dissolve and the stardust all work
+    # in stage coordinates as on desktop
+    c = Image.open(P("portal", "diego-portal-cutout.png")).convert("RGBA")
+    bb = c.getchannel("A").point(lambda v: 255 if v > 0 else 0).getbbox()
+    d = c.crop(bb).resize((829, 1260), Image.LANCZOS)
+    stage = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    stage.paste(d, (193, 660), d)
+    stage.save(out("diego-portal-cutout-mobile.webp"), quality=90, method=6)
+
+# a glow must reach zero inside its box, or its edge shows as a hard line
+# (on phones the lake mushrooms' box edge sits on screen)
+def edge_feather(shape, f=0.22):
+    h, w = shape
+    sm = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
+    fx = sm(np.linspace(0, 1, w) / f) * sm(np.linspace(1, 0, w) / f)
+    fy = sm(np.linspace(0, 1, h) / f) * sm(np.linspace(1, 0, h) / f)
+    return np.outer(fy, fx).astype(np.float32)
+
 # ---------------------------------------------------------------- world layers
 LAYERS = [("00_sky", "sky", 0.45), ("01_clouds", "clouds", 0.55), ("02_mountains", "mountains", 0.75), ("03_lake", "lake", 0.9),
           ("04_shore", "shore", 1.0), ("06_clearing", "clearing", 1.15), ("07_trunk", "trunk", 1.3),
@@ -131,7 +172,7 @@ def world():
         by0, by1 = max(0, ys.min() - pad), min(CANVAS_H, ys.max() + pad)
         crop = m[by0:by1, bx0:bx1]
         g = cv2.GaussianBlur(crop, (0, 0), blur) * 1.6 + cv2.GaussianBlur(crop, (0, 0), blur * 2.6) * 0.9
-        g = np.clip(g, 0, 1)
+        g = np.clip(g, 0, 1) * edge_feather(g.shape)
         for tag, k in zip(("soft", "bright"), gain):
             rgba = np.zeros(crop.shape + (4,), np.uint8)
             rgba[..., 0], rgba[..., 1], rgba[..., 2] = color
@@ -246,6 +287,7 @@ def photos():
 if __name__ == "__main__":
     videos()
     stills()
+    mobile()
     world()
     atmosphere()
     photos()

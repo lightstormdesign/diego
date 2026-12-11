@@ -428,8 +428,10 @@ html.world-home .film-grain { animation: none !important; }
 
 /* fireflies: tiny warm pinpoints gliding, few and slow */
 .lw-firefly {
-  width: 0.55em;
-  height: 0.55em;
+  /* points of light: never smaller than this on screen (phones show the
+     painting ~2.6x smaller than desktop) */
+  width: max(0.55em, 4.5px);
+  height: max(0.55em, 4.5px);
   border-radius: 50%;
   background: radial-gradient(circle, #fffbe6 0%, rgba(255, 236, 170, 0.85) 35%, rgba(243, 210, 139, 0) 70%);
   opacity: 0;
