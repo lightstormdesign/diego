@@ -10,7 +10,7 @@ The masters live on the `source-archive` branch under `assets/`. Run
 | `diego-portal-loop.mp4` / `.webm` | `video/diego-portal-loop.*` | Copied as is |
 | `diego-portal-poster.webp` | First frame of the loop | Shown before the loop plays |
 | `diego-portal-cutout.webp` | `portal/diego-portal-cutout.png` | Diego's cutout over the loop; dissolves into stardust |
-| `diego-transition-scrub.mp4` | `video/diego-transition-scrub.mp4` | All-intra, for desktop scrubbing |
+| `diego-transition-last-soft.jpg`, `diego-landing-soft.jpg` (+ `-mobile-` copies) | built from the web copies by `blurs()` | Half size, blurred: the rest after the flight. The scrub copy is no longer served (computers click to enter) |
 | `diego-transition.mp4` / `.webm` | `video/diego-transition.mp4` | Phones. Re-encoded H.264 High@4.0, bt709, keyframe every second / VP9 |
 | `diego-transition-first.webp`, `-last.webp` | `video/transition-*-frame.png` | Poster and hold frames |
 | `diego-landing.jpg` | `world/diego-world-landing-frame.jpg` | The painted reveal's picture |

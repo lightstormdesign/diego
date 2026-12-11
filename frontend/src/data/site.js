@@ -118,7 +118,6 @@ export const WORLD = {
   bottom: 950,
   window: 576, // units visible on 16:9
   star: [0.5006, 0.0829], // locked across the loop, the transition and the landing frame
-  holdS: 1.0,
   layers: worldLayers.layers.map((L) => ({
     ...L,
     src: `/diego-world-${L.key}.webp`,
@@ -151,10 +150,18 @@ export const INTRO_MEDIA = {
   loopPoster: "/diego-portal-poster.webp",
   transition: "/diego-transition.mp4",
   transitionWebm: "/diego-transition.webm",
-  transitionScrub: "/diego-transition-scrub.mp4",
   transitionDuration: 7.04,
   cutout: "/diego-portal-cutout.webp",
   landing: "/diego-landing.jpg",
+  // the rest after the flight: soft (blurred) copies of the flight's last
+  // frame and of the landing the reveal paints, while the hero is read
+  transitionLastSoft: "/diego-transition-last-soft.jpg",
+  landingSoft: "/diego-landing-soft.jpg",
+  // the song that starts with the click or tap (it has to start inside one
+  // for a browser to allow sound). None yet: Diego has no release out
+  // (intake). Set a path (a short trimmed clip, ~half volume, fade baked in)
+  // and the player and its mute button appear.
+  song: null,
   // phones: their own 9:16 portal and transition (MOBILE_ADDENDUM.md,
   // MOBILE_TRANSITION.md), every file on the same 9:16 stage
   phone: {
@@ -167,6 +174,8 @@ export const INTRO_MEDIA = {
     transitionDuration: 5.04,
     cutout: "/diego-portal-cutout-mobile.webp",
     landing: "/diego-landing-mobile.jpg",
+    transitionLastSoft: "/diego-transition-mobile-last-soft.jpg",
+    landingSoft: "/diego-landing-mobile-soft.jpg",
   },
 };
 

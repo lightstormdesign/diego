@@ -5,7 +5,8 @@ It follows the Soleil template (`lightstormdesign/Soleil-Website-`): the same pa
 architecture, worker and site editor, re-themed to Diego's North Star world. Home is a
 scroll world that runs on Burnell's parallax engine (`lightstormdesign/burnellwebsite`),
 with Sierra Marin's interaction model (`lightstormdesign/sierra-marin-website`): scroll
-scrubs the intro on desktop, and a tap plays it on phones.
+a click (desktop) or tap (phones) plays the intro, which rests dark and soft under the
+hero until the first scroll wakes the world.
 
 The stack is React 19 (CRA + craco), Tailwind CSS and Framer Motion, served by a
 Cloudflare Worker with static assets.

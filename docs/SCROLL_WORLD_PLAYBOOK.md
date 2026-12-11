@@ -36,8 +36,10 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
    Diego is the same cutout, placed at left 193, top 660, 829×1260 on a 1080×1920 stage.
    His feet run off the bottom. It is baked into `diego-portal-cutout-mobile.webp` (the
    full stage) so the dissolve and the stardust work unchanged.
-   - Computers: no button. A script line, "Scroll to follow the North Star", and a
-     scroll indicator.
+   - Computers: "Follow the North Star" top right with "Click to enter" under it; a click
+     anywhere (or Enter/Space) starts the flight. A click, not a scroll, because only a
+     click lets a browser start the song (`INTRO_MEDIA.song`; null until Diego has a
+     clip, then an `<audio>` and a Sound on/off button appear).
    - Phones and tablets: a "Follow the North Star" pill.
 2. **Flight.** This is one timeline of a virtual time `t`. At `t = 0` the loop crossfades
    to the flight (0.25s), then pauses. Each device's times are in `TIMING` (`introGL.js`):
@@ -50,9 +52,12 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
    | Flare builds from | 0.9s | 0.51s |
    | Flare peak | 2.22s | 1.39s |
    | Flare fade | 0.4s | 0.25s (gone ~1.64s, before the leaves cross the star at ~1.62–1.75s) |
-   | Reveal starts | 4.4s | 3.1s (as the clearing opens) |
-   | Reveal length | 4.0s | 3.0s |
-   | Swap | 8.6s | 6.3s |
+   | Veil (to 40%) | 5.4 → 7.4s | 3.6 → 5.3s |
+   | Soft last frame | 6.7 → 7.5s | 4.75 → 5.4s |
+   | Hero fades in from | 5.6s | 3.8s |
+   | Reveal starts | 8.8s (the hero read) | 7.0s |
+   | Reveal length | 3.4s | 3.0s |
+   | World ready (swap) | 12.4s | 10.2s |
 
    The reveal's look (swirl, twist, roughness, fractal light, rim, opacity ramp, clearing
    flare) is the same on both. The shader's distance aspect follows the stage (16/9 or
@@ -60,22 +65,23 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
    - **Fireflies:** a few slow ones drift low over the flight once the push is underway
      (never near the star). The clip has none on purpose. After the swap they ride with
      the clearing and fade out over 1–3.5s while the world's own fireflies take over.
-   - Computers: `t = scroll progress × 8.6`, eased, both ways. The video's
-     `currentTime = min(t, 7.04)`.
-   - Phones: `t` is the video's own clock after the tap (wall clock once it ends).
-3. **Swap (8.6s; phones 6.3s).** The layered world replaces the reveal pixel for pixel. Layers get at
-   most 6s to arrive. Meanwhile the reveal's last frame holds, because it is the same
-   picture.
-4. **Pull-back (only in a narrow computer window, 0.8–2.4s after the swap).** The 16:9
-   stage eases out to the portrait world (see §3). Phones have no pull-back: their world
-   lives in the same 9:16 box as the clip.
-5. **Hero.** The camera stays at the landing. There is no rise and no zoom: the world only
-   ever moves down. The hero fades in 0.3s after the swap. It has the mark, summary,
-   script quote, intro and "Scroll to explore"; scroll unlocks after a 1.0s hold.
-   - Computers: "Follow the North Star" sits top right from the portal on, with "Scroll
-     to begin" under it (same italic as "Scroll to explore"). "Scroll to begin" fades
-     when the flight starts; the title stays through the hero and leaves when the descent
-     starts. Phones keep the title inside the hero.
+   - Every device: `t` is the video's own clock after the click or tap (wall clock once
+     it ends). Nothing is scrubbed.
+3. **The rest.** As the flight ends, a veil (`DIM` 0.6) darkens it and a blurred copy of
+   its last frame fades over it (`*-last-soft.jpg`, half size, baked by `blurs()` in the
+   build script: no live CSS blur, which stutters on Android). The hero fades in over it.
+   Once it's read, the reveal paints the blurred landing (`*-landing-soft.jpg`) behind
+   it, still under the veil: the transformation stays half hidden on purpose. Its last
+   frame is then held as an image above the world.
+4. **Swap (12.4s; phones 10.2s).** The sharp layered world is put in place under the soft
+   painting once its layers are in (at most 6s more). "Scroll to explore" appears and
+   scroll is free.
+5. **Wake.** The first scroll lifts the veil and fades the soft painting off the sharp
+   world (1.4s) as the hero leaves. In a narrow computer window the pull-back (§3) runs
+   then too (1.6s). Phones have no pull-back.
+   - The camera stays at the landing: no rise, no zoom. The world only moves down.
+   - Computers: the "Follow the North Star" title stays top right from the portal to the
+     wake. Phones keep the title inside the hero.
    - The name is in the header wordmark, not in the hero.
    - The layers overscan 1.6% so parallax and tilt never show an edge.
 6. **Descent.** Scroll takes the camera down: sky → mountains and waterfall → lake →
@@ -119,7 +125,7 @@ and the swap stays seamless. To change it, edit `GRADE` and re-run the script.
    after the loop is playing (3.5s fallback). If a phone turns before the tap, the stage
    changes and the warm-up runs again for the other set. During the flight the stage is
    locked.
-3. Phones fetch the layers when the flight ends. Computers fetch them while scrubbing.
+3. Phones fetch the layers when the flight ends. Computers fetch them from the portal on.
 4. Phone guards:
    - **Stall watch:** if the video clock is stuck for 1200ms, kick it once, then go on
      with the wall clock.

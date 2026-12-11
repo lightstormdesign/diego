@@ -18,20 +18,23 @@ import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWo
 //               0.25s, then pauses); Diego dissolves into 109 specks of
 //               stardust (0.8s) that drift into the North Star (1.5s); the
 //               star flares (peak 2.22s, gone by 2.62s)
-//   t = 4.4     the painted reveal spreads out from the star (4.0s)
-//   t = 8.6     the layered world takes over, pixel for pixel
-//   then        the world holds at the landing while the hero fades in
-//               over it; after 1s the scroll world is free (down only)
+//   t = 5.4     the rest: the forest darkens (to 40% by 7.4s) and softens
+//               (a blurred copy of the last frame, 6.7 -> 7.5s); the hero
+//               (mark, summary, quote, intro) fades in from 5.6s
+//   t = 8.8     once it's read, the painting grows in from the star behind
+//               it, still dark and soft (3.4s)
+//   t = 12.4    the layered world is ready under the soft painting; Scroll
+//               to explore. The first scroll wakes it: the veil lifts and
+//               the soft painting fades off the sharp world (1.4s) as the
+//               hero leaves and the descent begins (down only)
 //
 // Those are the 16:9 times. Phones (touch screens in portrait) have their own
-// 9:16 stage and a 5.04s clip, retimed from Trevor's measurements: the flare
-// peaks at 1.39s, the reveal starts at 3.1s, the world takes over at 6.3s
-// (TIMING in introGL.js; MOBILE_ADDENDUM.md, MOBILE_TRANSITION.md).
+// 9:16 stage and a 5.04s clip: the flare peaks at 1.39s, the rest starts at
+// 3.6s, the painting at 7.0s, ready at 10.2s (TIMING in introGL.js).
 //
-// Two drivers (Sierra's split): on computers t is the scroll position of a
-// tall pinned track (scrolling scrubs the flight, both ways, the video's
-// currentTime = min(t, 7.04)); on phones and tablets t is the time since the
-// tap, and the flight video plays.
+// One driver everywhere: a click or tap starts it (computers click anywhere
+// on the portal: a click is what lets a song play), t is the time since, and
+// the flight video plays by itself. Nothing is scrubbed.
 //
 // After the swap it's Burnell's scroll world: a fixed scroller over a fixed
 // stack of painted layers, one rAF loop, direct style writes (transform and
@@ -41,25 +44,25 @@ import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWo
 // Loading order (Burnell's, because getting it wrong froze transitions on
 // iPhone): the portal first; the flight video fetched whole into memory a
 // moment after the portal is on screen; phones fetch the world's layers once
-// the flight has ended, computers while they scrub. Until the layers are in,
-// the reveal's last frame (the same picture) holds, at most 6s.
+// the flight has ended, computers from the portal on. They load during the
+// rest, under the soft painting; at most 6s more is waited for them.
 
 const DESKTOP = typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const REDUCE = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PHONE_ASSETS = typeof window !== "undefined" && Math.min(window.screen.width, window.screen.height) < 700;
 const NO_H264 = typeof document !== "undefined" && !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
 
-const SCRUB_SVH = 420; // scroll distance of the desktop flight
 const DESCENT_SVH = 300; // scroll distance of the descent
 const SCROLL_EASE = 5; // per second: ys += (target - ys)(1 - e^(-dt*5))
-const SCRUB_EASE = 6;
+const DIM = 0.6; // the rest's veil: the forest and the painting at 40%
+const WAKE_S = 1.4; // the first scroll: veil off, soft painting off the sharp world
 const ENTER_LOCK_MS = 900;
 const LAYERS_WAIT_MS = 6000;
 const WARM_DELAY_MS = 800;
 const WARM_FALLBACK_MS = 3500;
 const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
 const CROSSFADE = 0.25; // loop -> flight
-const PULL = [0.8, 2.4]; // a portrait computer window: the pull-back from the stage to the whole world
+const PULL_S = 1.6; // a portrait computer window: the pull-back from the stage to the whole world (on waking)
 const OVERSCAN = 0.016; // just enough margin that the tilt never shows an edge (no push-in)
 const TILT_X = 0.008; // of the screen's width, nearest layer, full tilt
 const TILT_Y = 0.006; // of its height
@@ -112,10 +115,8 @@ const ramp = (t) => {
   return v * (t - RAMP / 2);
 };
 
-// The flight video: computers scrub the all-intra 16:9 copy; phones play
-// their 9:16 clip; landscape tablets the 16:9 one.
-const pickTransition = (phone, scrub) => {
-  if (scrub) return NO_H264 ? MEDIA.transitionWebm : MEDIA.transitionScrub;
+// The flight video: phones play their 9:16 clip; everything else the 16:9 one.
+const pickTransition = (phone) => {
   const M = phone ? MEDIA.phone : MEDIA;
   return NO_H264 ? M.transitionWebm : M.transition;
 };
@@ -217,6 +218,7 @@ export const DiegoWorld = () => {
   const [loadLayers, setLoadLayers] = useState(false);
   const [heroOn, setHeroOn] = useState(false);
   const [glFailed, setGlFailed] = useState(false);
+  const [songOn, setSongOn] = useState(false);
 
   const rootRef = useRef(null);
   const scrollerRef = useRef(null);
@@ -229,13 +231,17 @@ export const DiegoWorld = () => {
   const cutoutRef = useRef(null);
   const stageRef = useRef(null);
   const landingRef = useRef(null); // the no-WebGL reveal
+  const flightSoftRef = useRef(null); // the flight's last frame, blurred
+  const landSoftRef = useRef(null); // the landing painting, blurred (the reveal's last frame)
+  const dimRef = useRef(null); // the rest's veil
+  const songRef = useRef(null);
   const canvasRef = useRef(null);
   const portalUiRef = useRef(null);
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
   const hintRef = useRef(null);
   const titleRef = useRef(null); // computers: Follow the North Star, top right, from the portal to the descent
-  const beginRef = useRef(null); // ...and Scroll to begin under it
+  const beginRef = useRef(null); // ...and Click to enter under it
   const veilRef = useRef(null);
   const chapterRefs = useRef([]);
   const layRef = useRef(lay);
@@ -269,6 +275,7 @@ export const DiegoWorld = () => {
     heroShown: false,
     heroOff: false,
     freeAt: 0,
+    wakeAt: 0, // the first scroll in the world
     test: null,
   }).current;
 
@@ -349,7 +356,7 @@ export const DiegoWorld = () => {
     if (phaseRef.current !== "portal") return undefined;
     let alive = true;
     const M = stagePhone ? MEDIA.phone : MEDIA;
-    Promise.all([loadImage(M.cutout), loadImage(M.landing)]).then(([cut, land]) => {
+    Promise.all([loadImage(M.cutout), loadImage(M.landingSoft)]).then(([cut, land]) => {
       if (!alive || !S.gl) return;
       try {
         if (cut) S.gl.setDiego(cut);
@@ -359,7 +366,7 @@ export const DiegoWorld = () => {
         setGlFailed(true);
       }
     });
-    const src = pickTransition(stagePhone, DESKTOP);
+    const src = pickTransition(stagePhone);
     let warmed = false;
     const warm = () => {
       if (warmed || !alive) return;
@@ -427,10 +434,26 @@ export const DiegoWorld = () => {
     [S]
   );
 
-  // ---- the tap (phones and tablets)
+  // ---- the click or tap
+  const startSong = useCallback(() => {
+    const el = songRef.current;
+    if (!el) return;
+    el.play()
+      .then(() => setSongOn(true))
+      .catch(() => {});
+  }, []);
+  const toggleSong = () => {
+    const el = songRef.current;
+    if (!el) return;
+    if (songOn) {
+      el.pause();
+      setSongOn(false);
+    } else startSong();
+  };
   const begin = useCallback(() => {
     if (phase !== "portal") return;
     enableTilt();
+    startSong(); // inside the click: what lets a browser play sound
     const v = flightRef.current;
     S.tapAt = performance.now() / 1000;
     S.endedAt = 0;
@@ -446,7 +469,7 @@ export const DiegoWorld = () => {
       return;
     }
     if (v) {
-      const src = pickTransition(L.phone, false);
+      const src = pickTransition(L.phone);
       if (!v.getAttribute("src")) v.src = S.blobFor === src ? S.blob : src;
       v.currentTime = 0;
       const p = v.play();
@@ -466,26 +489,20 @@ export const DiegoWorld = () => {
       );
     } else S.broken = true;
     setPhase("intro");
-  }, [phase, S, enableTilt]);
+  }, [phase, S, enableTilt, startSong]);
 
-  // computers: the first scroll starts the intro
+  // computers: Enter or Space also enters
   useEffect(() => {
-    if (!DESKTOP) return;
-    const sc = scrollerRef.current;
-    const onScroll = () => {
-      if (phase === "portal" && sc.scrollTop > 2) {
-        const v = flightRef.current;
-        if (v && !v.getAttribute("src")) {
-          const src = pickTransition(false, true);
-          v.src = S.blobFor === src ? S.blob : src;
-          v.load();
-        }
-        setPhase("intro");
+    if (phase !== "portal") return undefined;
+    const onKey = (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest?.("a,button,input,textarea,select")) {
+        e.preventDefault();
+        begin();
       }
     };
-    sc.addEventListener("scroll", onScroll, { passive: true });
-    return () => sc.removeEventListener("scroll", onScroll);
-  }, [phase, S]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, begin]);
 
   // computers: the mouse leans the world
   useEffect(() => {
@@ -543,6 +560,16 @@ export const DiegoWorld = () => {
       if (o > 0) el.firstChild.style.transform = `translate3d(0,${y.toFixed(2)}px,0)`;
     };
 
+    let dimOp = -1;
+    const setDim = (op) => {
+      const el = dimRef.current;
+      const o = Math.round(op * 200) / 200;
+      if (!el || o === dimOp) return;
+      dimOp = o;
+      el.style.opacity = String(o);
+      el.style.visibility = o > 0 ? "visible" : "hidden";
+    };
+
     const frame = (nowMs) => {
       raf = requestAnimationFrame(frame);
       const L = layRef.current;
@@ -562,27 +589,12 @@ export const DiegoWorld = () => {
         const v = flightRef.current;
         if (v && t > 0) {
           if (!v.getAttribute("src")) {
-            v.src = pickTransition(L.phone, DESKTOP);
+            v.src = pickTransition(L.phone);
             v.load();
           }
           if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - Math.min(t, FLIGHT_END - 0.05)) > 0.03) v.currentTime = Math.min(t, FLIGHT_END - 0.05);
         }
         if (S.test > 0 && phase === "portal") setPhase("intro");
-      } else if (DESKTOP) {
-        // computers: scroll position -> t (eased), both ways
-        if (!swapped) {
-          const max = sc.scrollHeight - sc.clientHeight;
-          const p = max > 0 ? clamp01(sc.scrollTop / max) : 0;
-          const target = Math.min(REVEAL_END, p * (REVEAL_END + 0.12));
-          S.t += (target - S.t) * (1 - Math.exp(-dts * SCRUB_EASE));
-          if (Math.abs(target - S.t) < 0.002) S.t = target;
-          t = ft = S.t;
-          const v = flightRef.current;
-          if (v && v.readyState >= 1 && !v.seeking) {
-            const want = Math.min(t, FLIGHT_END - 0.02);
-            if (Math.abs(v.currentTime - want) > 0.02) v.currentTime = want;
-          }
-        }
       } else if (phase !== "portal") {
         const v = flightRef.current;
         t = now - S.tapAt;
@@ -621,8 +633,8 @@ export const DiegoWorld = () => {
       if (!swapped) {
         const v = flightRef.current;
         const loop = loopRef.current;
-        if (DESKTOP || S.test != null) {
-          // the scrub crossfades loop -> flight by t, both ways
+        if (S.test != null) {
+          // the test hook crossfades loop -> flight by t, both ways
           if (v) v.style.opacity = String(clamp01(t / CROSSFADE));
           if (loop) {
             if (t > CROSSFADE + 0.05 && !S.loopPaused) {
@@ -640,13 +652,25 @@ export const DiegoWorld = () => {
         // fireflies: in once the push is underway (both ways on the scrub)
         setFlies(seg(t, 0.3, 1.3), 0);
         const tl = timeline(t, ft, TIM);
+        // the rest: the veil, the soft last frame, the hero
+        if (t > 0) {
+          setDim(DIM * ease(seg(ft, TIM.dimFrom, TIM.dimTo)));
+          if (flightSoftRef.current) flightSoftRef.current.style.opacity = String(ease(seg(ft, TIM.softFrom, TIM.softTo)));
+          if (!S.heroShown && ft >= TIM.heroAt) {
+            S.heroShown = true;
+            setHeroOn(true);
+          }
+        }
+        // the reveal done: its last frame is the soft landing, held as an image
+        const revealed = ft >= TIM.start + TIM.dur + 0.05;
+        if (landSoftRef.current) landSoftRef.current.style.opacity = revealed ? "1" : "0";
         // Diego: his own image at rest; the shader dissolves him
         if (cutoutRef.current) {
           const on = S.gl && S.gl.hasDiego ? (t > 0 ? 0 : 1) : 1 - tl.dprog;
           cutoutRef.current.style.opacity = String(on);
         }
         if (S.gl && S.gl.ready) {
-          if (t > 0 || ft > 0) {
+          if ((t > 0 || ft > 0) && !revealed) {
             S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr, P: TIM });
             glCleared = false;
           } else if (!glCleared) {
@@ -656,7 +680,8 @@ export const DiegoWorld = () => {
         } else if (landingRef.current) {
           landingRef.current.style.opacity = String(clamp01(tl.R / 1.35));
         }
-        // the swap: the world's layers take over at 8.6s, once they're in
+        // the swap: the world's layers are in place under the soft painting
+        // once they're in (12.4s; phones 10.2s)
         const ready = S.layersIn >= total;
         if (ft >= REVEAL_END - 0.001 && t > 0) {
           if (!S.layersAsked) {
@@ -675,24 +700,23 @@ export const DiegoWorld = () => {
       // ---------- the world
       if (!swapped) return;
       const ws = now - S.swapAt;
-      const pullS = L.portrait && !L.phone && !REDUCE ? PULL[1] + 0.2 : 0;
-      // no drift: the world stays at the landing (the reveal's last frame),
-      // the hero comes in over it, and the only way is down
-      const freeAt = REDUCE ? 0 : Math.max(WORLD.holdS, pullS);
-      const fade = seg(ws, 0, 0.8);
-      if (worldRef.current && fade !== shownWorld) {
-        shownWorld = fade;
-        worldRef.current.style.opacity = String(fade);
+      // the world is under the soft painting, at the landing; scroll is free
+      // at once (the hero has been read) and the first scroll wakes it
+      const freeAt = 0;
+      if (worldRef.current && shownWorld !== 1) {
+        shownWorld = 1;
+        worldRef.current.style.opacity = "1";
       }
-      // the GL holds the reveal's last frame under the fade-in, then rests
-      if (S.gl && S.gl.ready) {
-        if (fade < 1) S.gl.render({ dt: 99, ft: REVEAL_END, T, win: L.win, dpr: S.dpr, P: TIM });
-        else if (!glCleared) {
-          S.gl.clear();
-          glCleared = true;
-        }
+      if (S.gl && !glCleared) {
+        S.gl.clear();
+        glCleared = true;
       }
-      if (fade >= 1) {
+      if (!S.wakeAt && S.freeAt && sc.scrollTop > 2) S.wakeAt = now;
+      const wakeS = S.wakeAt ? now - S.wakeAt : 0;
+      const wk = S.wakeAt ? (REDUCE ? 1 : ease(wakeS / WAKE_S)) : 0;
+      setDim(DIM * (1 - wk));
+      if (landSoftRef.current) landSoftRef.current.style.opacity = String(1 - wk);
+      if (wk >= 1) {
         // the intro stage (portal loop, flight, Diego) is done: not drawn at all
         if (stageRef.current && stageRef.current.style.visibility !== "hidden") {
           stageRef.current.style.visibility = "hidden";
@@ -751,7 +775,7 @@ export const DiegoWorld = () => {
       }
       // the tilt's margin and the tilt itself ease in after the swap
       const ov = REDUCE ? 1 : ease(seg(ws, 0.8, 2.8));
-      const pull = L.portrait && !L.phone && !REDUCE ? 1 - ease(seg(ws, PULL[0], PULL[1])) : 0;
+      const pull = L.portrait && !L.phone && !REDUCE ? 1 - ease(wakeS / PULL_S) : 0;
       const ps = 1 + (L.pull.s - 1) * pull;
       const px = L.pull.x * pull;
       const py = L.pull.y * pull;
@@ -833,7 +857,6 @@ export const DiegoWorld = () => {
 
   // ---- render
   const stageStyle = { left: lay.stageL, top: lay.stageT, width: lay.stageW, height: lay.stageH };
-  const scrubbing = DESKTOP && phase !== "world";
   const layerSrc = (Ly) => (PHONE_ASSETS ? Ly.srcPhone : Ly.src);
   const worldW = lay.world.width;
 
@@ -858,9 +881,11 @@ export const DiegoWorld = () => {
             <source src={media.loopWebm} type="video/webm" />
           </video>
           <video ref={flightRef} className="absolute inset-0 h-full w-full object-cover" muted playsInline preload="auto" poster={media.transitionFirst || "/diego-transition-first.webp"} style={{ opacity: 0 }} aria-hidden />
+          {/* the rest: the flight's last frame, blurred, over its end */}
+          <img ref={flightSoftRef} src={phase === "portal" ? undefined : media.transitionLastSoft} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
           {/* iOS: a near-invisible layer over playing video keeps it composited */}
           <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.012)" }} />
-          <img ref={landingRef} src={glFailed ? media.landing : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
+          <img ref={landingRef} src={glFailed ? media.landingSoft : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
           <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />
         </div>
       }
@@ -907,6 +932,10 @@ export const DiegoWorld = () => {
         <div ref={veilRef} className="absolute inset-0 bg-[#03040a]" style={{ opacity: 0 }} />
       </div>
 
+      {/* the reveal's last frame (the landing painting, soft), held over the
+          sharp world until the first scroll wakes it */}
+      <img ref={landSoftRef} src={media.landingSoft} alt="" aria-hidden className="pointer-events-none absolute max-w-none" style={{ ...stageStyle, opacity: 0 }} />
+
       {/* fireflies over the flight (the clip has none), handed over to the
           world's own after the swap */}
       {!REDUCE && (
@@ -920,7 +949,10 @@ export const DiegoWorld = () => {
       {/* the dissolve, the stardust, the star, the reveal */}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
 
-      {/* the hero (fades in during the drift) */}
+      {/* the rest's veil: the forest, then the painting, at 40% under the hero */}
+      <div ref={dimRef} aria-hidden className="pointer-events-none absolute inset-0 bg-[#03040a]" style={{ opacity: 0, visibility: "hidden" }} />
+
+      {/* the hero (fades in as the flight darkens) */}
       <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
         <div className="hero-col absolute left-1/2 top-[56%] flex w-[min(90%,44rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
           <NorthStarMarkImage className="hero-mark w-[clamp(6.5rem,13vw,9.5rem)]" />
@@ -935,17 +967,16 @@ export const DiegoWorld = () => {
         <i className="world-hint-line" />
       </div>
 
-      {/* the scroller: the flight's scrub on computers, then the world's
-          descent and the story */}
+      {/* the scroller: the world's descent and the story */}
       <div
         ref={scrollerRef}
         tabIndex={-1}
         className="world-scroller absolute inset-0 outline-none"
-        style={{ overflowY: scrubbing || free ? "auto" : "hidden" }}
+        style={{ overflowY: free ? "auto" : "hidden" }}
         data-testid="world-scroller"
       >
         {phase !== "world" ? (
-          <div aria-hidden style={{ height: DESKTOP ? `calc(${SCRUB_SVH}vh + 100vh)` : "100%" }} className="scrub-track" />
+          <div aria-hidden style={{ height: "100%" }} />
         ) : (
           <div className="relative">
             <div aria-hidden style={{ height: `${DESCENT_SVH}svh` }} className="descent-track" />
@@ -962,7 +993,7 @@ export const DiegoWorld = () => {
 
       {/* computers: Follow the North Star, top right, from the portal through
           the flight to the hero (it leaves as the descent begins), with
-          Scroll to begin under it until the first scroll */}
+          Click to enter under it until the click */}
       {DESKTOP && (
         <div ref={titleRef} className="world-title pointer-events-none absolute right-[5%] top-[15%] max-w-[46%]">
           <div className="portal-prompt flex flex-col items-end text-right">
@@ -977,7 +1008,17 @@ export const DiegoWorld = () => {
 
       {/* the portal's call */}
       <div ref={portalUiRef} className="absolute inset-0 pointer-events-none" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
-        {DESKTOP ? null : (
+        {DESKTOP ? (
+          // computers: click anywhere on the portal
+          <button
+            type="button"
+            onClick={begin}
+            aria-label={`Enter ${ARTIST_NAME}'s world`}
+            className="pointer-events-auto absolute inset-0 cursor-pointer bg-transparent outline-none"
+            style={{ visibility: phase === "portal" ? undefined : "hidden" }}
+            data-testid="portal-start"
+          />
+        ) : (
           <button
             type="button"
             onClick={begin}
@@ -989,6 +1030,14 @@ export const DiegoWorld = () => {
           </button>
         )}
       </div>
+
+      {/* the song (when there is one) and its mute button */}
+      {MEDIA.song && <audio ref={songRef} src={MEDIA.song} preload={phase === "portal" ? "metadata" : "auto"} loop playsInline />}
+      {MEDIA.song && phase !== "portal" && (
+        <button type="button" onClick={toggleSong} aria-label={songOn ? "Mute music" : "Play music"} className="song-toggle pointer-events-auto absolute bottom-[4%] left-[4%] z-20 font-label text-[0.7rem] uppercase tracking-[0.28em] text-[var(--sm-gold-light)] opacity-80 hover:opacity-100">
+          {songOn ? "Sound on" : "Sound off"}
+        </button>
+      )}
 
       <WorldProgress active={free} scrollerRef={scrollerRef} />
     </div>

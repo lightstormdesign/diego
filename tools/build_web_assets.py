@@ -79,8 +79,6 @@ def videos():
     v = P("video")
     shutil.copy(os.path.join(v, "diego-portal-loop.mp4"), out("diego-portal-loop.mp4"))
     shutil.copy(os.path.join(v, "diego-portal-loop.webm"), out("diego-portal-loop.webm"))
-    # the scrub copy is already all-intra and tagged bt709: as is
-    shutil.copy(os.path.join(v, "diego-transition-scrub.mp4"), out("diego-transition-scrub.mp4"))
     # phone transition: H.264 High@4.0, yuv420p, bt709, keyframe every 24
     # frames (1s), faststart, 1080p
     run(["ffmpeg", "-y", "-i", os.path.join(v, "diego-transition.mp4"), "-c:v", "libx264", "-profile:v", "high", "-level", "4.0",
@@ -141,6 +139,17 @@ def mobile():
 def mobile_landing():
     im = grade(Image.open(P("mobile", "world", "diego-world-landing-frame-mobile.jpg")).convert("RGB"))
     im.save(out("diego-landing-mobile.jpg"), quality=90, optimize=True, progressive=True)
+
+# the soft copies for the rest after the flight (blurred, at half size: the
+# blur hides it): the flight's last frame, and the landing painting the
+# reveal paints over it, while the hero is read; the sharp world wakes under
+# them on the first scroll. Darkening is a live veil, not baked.
+def blurs():
+    for src, dst in (("diego-transition-last.webp", "diego-transition-last-soft.jpg"), ("diego-landing.jpg", "diego-landing-soft.jpg"),
+                     ("diego-transition-mobile-last.webp", "diego-transition-mobile-last-soft.jpg"), ("diego-landing-mobile.jpg", "diego-landing-mobile-soft.jpg")):
+        im = Image.open(out(src)).convert("RGB")
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        im.filter(ImageFilter.GaussianBlur(im.width * 0.007)).save(out(dst), quality=84, optimize=True, progressive=True)
 
 # a glow must reach zero inside its box, or its edge shows as a hard line
 # (on phones the lake mushrooms' box edge sits on screen)
@@ -318,6 +327,7 @@ if __name__ == "__main__":
     stills()
     mobile()
     world()
+    blurs()
     atmosphere()
     photos()
     print("done")

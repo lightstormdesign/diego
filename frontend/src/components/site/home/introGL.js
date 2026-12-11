@@ -8,7 +8,7 @@
 // uv = u0 + screenUv * us. Pixels the canvas never shows are never shaded.
 //
 // Everything is a pure function of the times passed to `render`, so the
-// desktop scroll-scrub can run it backwards. Phones run the same shaders on
+// test hook (?t=) can step it frame by frame. Phones run the same shaders on
 // their 9:16 stage, with their own star, aspect and times (TIMING.phone).
 
 // The prototype's Tune panel, at the approved defaults, as one config per
@@ -37,8 +37,17 @@ export const TIMING = {
     dissolve: 0.8, // births over the first 0.72s
     travel: 1.5, // flare builds from 0.9s, peaks at 2.22s
     flareFade: 0.4,
-    start: 4.4, // reveal starts (flight clock)
-    dur: 4.0, // reveal ends 8.4s; the world takes over at 8.6s
+    // the rest (flight clock): the forest darkens from 5.4s (to 40% by
+    // 7.4s) and softens (a blurred copy of the last frame, 6.7 -> 7.5s); the
+    // hero comes in from 5.6s; once it's read, the painting grows in behind
+    // it, dimmed and soft (8.8s, 3.4s)
+    dimFrom: 5.4,
+    dimTo: 7.4,
+    softFrom: 6.7,
+    softTo: 7.5,
+    heroAt: 5.6,
+    start: 8.8, // reveal starts
+    dur: 3.4, // reveal ends 12.2s; the world is ready under it at 12.4s
   },
   // 9:16 stage, 5.04s clip
   phone: {
@@ -48,11 +57,16 @@ export const TIMING = {
     dissolve: 0.6, // births over the first 0.54s
     travel: 0.85, // flare builds from 0.51s, peaks at 1.39s
     flareFade: 0.25, // gone by ~1.64s, as the leaves arrive
-    start: 3.1, // just after the clearing opens
-    dur: 3.0, // ends ~6.1s; the world takes over at ~6.3s
+    dimFrom: 3.6,
+    dimTo: 5.3,
+    softFrom: 4.75,
+    softTo: 5.4,
+    heroAt: 3.8,
+    start: 7.0, // once the hero is in
+    dur: 3.0, // ends 10.0s; the world is ready under it at 10.2s
   },
 };
-// the layered world takes over 0.2s after the reveal ends
+// the layered world is ready (under the soft painting) 0.2s after the reveal ends
 export const revealEnd = (P) => P.start + P.dur + 0.2;
 export const PARTICLES = 109;
 
