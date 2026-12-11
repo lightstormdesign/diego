@@ -1,0 +1,77 @@
+{
+  "draft": "DRAFT for Trevor: warm placeholder copy in Diego's voice, drafted from his intake answers. Trevor will rewrite the story.",
+  "chapters": [
+    {
+      "id": "where-it-began",
+      "type": "photo",
+      "kicker": "my story",
+      "title": "Where It Began",
+      "image": "/diego-about-02-childhood.webp",
+      "body": [
+        "I started making music in 2017, when my brother and my friends introduced me to freestyling. I could never freestyle. But I learned I could write: deep, honest, insightful lyrics that said what I couldn't say any other way."
+      ]
+    },
+    {
+      "id": "learning-the-craft",
+      "type": "photo",
+      "kicker": "chapter two",
+      "title": "Learning the Craft",
+      "image": "/diego-about-01-studio-selfie.webp",
+      "body": [
+        "I went to college for audio production, and two years in I realized I didn't need a degree for what I wanted to do with music: learn to compose my own songs from scratch, and connect with people through them. So I stepped out and kept learning my own way."
+      ]
+    },
+    {
+      "id": "bridge-quiet",
+      "type": "bridge",
+      "body": ["And then, for a while, the songs went quiet."]
+    },
+    {
+      "id": "the-quiet-years",
+      "type": "photo",
+      "kicker": "chapter three",
+      "title": "The Quiet Years",
+      "image": "/diego-about-03-church-steps.webp",
+      "body": [
+        "After high school I went through a spiritual crisis, carrying a lot of trauma, and I couldn't seem to write songs anymore. I felt blocked, unable to express myself the way I wanted to.",
+        "But I never gave up on myself, or on my music."
+      ]
+    },
+    {
+      "id": "the-way-back",
+      "type": "photo",
+      "kicker": "chapter four",
+      "title": "Finding My Way Back",
+      "image": "/diego-about-05-community-forest.webp",
+      "body": [
+        "I kept playing guitar. I found dance. I found healing through plant and fungi medicine, through community, and through books like The Artist's Way.",
+        "I learned to ask for help when I needed it, and to receive the help I was divinely sent when it came to me."
+      ]
+    },
+    {
+      "id": "today",
+      "type": "photo",
+      "kicker": "chapter five",
+      "title": "Today",
+      "image": "/diego-about-04-live-stage.webp",
+      "body": [
+        "Music is how I connect with myself and with the divine. Music and dance have taught me so much about myself, about God, and about love. What I'm proudest of is simple: I unblocked my creativity, and I'm making music I love again.",
+        "Now I get to support other artists in finding their way back too."
+      ]
+    },
+    {
+      "id": "the-message",
+      "type": "photo",
+      "kicker": "",
+      "title": "",
+      "image": "/diego-hero-04-blossom.webp",
+      "body": [
+        "If you've ever felt that pull to make art and live through your gifts: you're not crazy. It is of God that you emerge your artist. We are the light of the world, always enough, and always loved."
+      ]
+    },
+    {
+      "id": "invitation",
+      "type": "invitation"
+    }
+  ]
+}

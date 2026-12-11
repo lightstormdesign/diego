@@ -1,0 +1,7 @@
+{
+  "name": "diego-yirath-website",
+  "private": true,
+  "scripts": {
+    "build": "cd frontend && npx --yes yarn@1.22.22 install --frozen-lockfile && GENERATE_SOURCEMAP=false npx --yes yarn@1.22.22 build"
+  }
+}

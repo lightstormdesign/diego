@@ -1,0 +1,860 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { WorldProgress } from "@/components/site/WorldProgress";
+import { NorthStarMarkImage } from "@/components/site/NorthStarMark";
+import { JoinListButton } from "@/components/site/Forms";
+import { useTilt } from "@/hooks/useTilt";
+import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_BUTTON, PORTAL_PROMPT_DESKTOP, WORLD } from "@/data/site";
+import { computeLayout, layerOffset } from "@/components/site/home/layout";
+import { createIntroGL, REVEAL_END, timeline } from "@/components/site/home/introGL";
+import { LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
+
+// Diego's Home: the portal, the flight into his world, the drift up to the
+// North Star, and the descent into his story. One timeline, a pure function
+// of a virtual time t (seconds), drives the whole intro, as in Trevor's
+// approved prototype (prototype/index.html):
+//
+//   t = 0       the flight starts (the portal loop crossfades to it over
+//               0.25s, then pauses); Diego dissolves into 109 specks of
+//               stardust (0.8s) that drift into the North Star (1.5s); the
+//               star flares (peak 2.22s, gone by 2.62s)
+//   t = 4.4     the painted reveal spreads out from the star (4.0s)
+//   t = 8.6     the layered world takes over, pixel for pixel
+//   +1.0s hold  then the camera drifts up to the star (3.6s, cosine) while
+//               the hero fades in; then the scroll world is free
+//
+// Two drivers (Sierra's split): on computers t is the scroll position of a
+// tall pinned track (scrolling scrubs the flight, both ways, the video's
+// currentTime = min(t, 7.04)); on phones and tablets t is the time since the
+// tap, and the flight video plays.
+//
+// After the swap it's Burnell's scroll world: a fixed scroller over a fixed
+// stack of painted layers, one rAF loop, direct style writes (transform and
+// opacity only), the world easing after the finger. The descent ends over the
+// dark forest floor, where Diego's story chapters scroll in (snap only there).
+//
+// Loading order (Burnell's, because getting it wrong froze transitions on
+// iPhone): the portal first; the flight video fetched whole into memory a
+// moment after the portal is on screen; phones fetch the world's layers once
+// the flight has ended, computers while they scrub. Until the layers are in,
+// the reveal's last frame (the same picture) holds, at most 6s.
+
+const DESKTOP = typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+const REDUCE = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PHONE_ASSETS = typeof window !== "undefined" && Math.min(window.screen.width, window.screen.height) < 700;
+const NO_H264 = typeof document !== "undefined" && !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
+
+const SCRUB_SVH = 420; // scroll distance of the desktop flight
+const DESCENT_SVH = 300; // scroll distance of the descent
+const SCROLL_EASE = 5; // per second: ys += (target - ys)(1 - e^(-dt*5))
+const SCRUB_EASE = 6;
+const ENTER_LOCK_MS = 900;
+const LAYERS_WAIT_MS = 6000;
+const WARM_DELAY_MS = 800;
+const WARM_FALLBACK_MS = 3500;
+const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
+const CROSSFADE = 0.25; // loop -> flight
+const FLIGHT_END = MEDIA.transitionDuration; // 7.04
+const PULL = [0.8, 2.4]; // portrait: the pull-back from the stage to the whole world
+const OVERSCAN = 0.04; // the world eases in this much (toward the star) over the drift, so parallax never shows an edge
+const TILT_X = 0.014; // of the screen's width, nearest layer, full tilt
+const TILT_Y = 0.006; // of its height
+const TILT_EASE = 0.06;
+const C0 = WORLD.landing;
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const seg = (p, a, b) => clamp01((p - a) / (b - a));
+const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * clamp01(x));
+const RAMP = 0.2;
+const ramp = (t) => {
+  const v = 1 / (1 - RAMP);
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  if (t < RAMP) return (v * t * t) / (2 * RAMP);
+  if (t > 1 - RAMP) return 1 - (v * (1 - t) * (1 - t)) / (2 * RAMP);
+  return v * (t - RAMP / 2);
+};
+
+// The flight video: the 9:16 phone cut when it exists, else the 16:9 one.
+const pickTransition = (portrait, scrub) => {
+  if (scrub) return NO_H264 ? MEDIA.transitionWebm : MEDIA.transitionScrub;
+  if (portrait && MEDIA.transitionMobile) return NO_H264 && MEDIA.transitionMobileWebm ? MEDIA.transitionMobileWebm : MEDIA.transitionMobile;
+  return NO_H264 ? MEDIA.transitionWebm : MEDIA.transition;
+};
+
+// Run cb once the video has actually put a frame on screen (a presented
+// frame, its clock moving, or 150ms: iOS doesn't always report frames).
+const afterFirstFrame = (v, cb) => {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    v.removeEventListener("timeupdate", onTime);
+    clearTimeout(t);
+    cb();
+  };
+  const onTime = () => v.currentTime > 0 && go();
+  v.addEventListener("timeupdate", onTime);
+  const t = setTimeout(go, 150);
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(go);
+};
+
+const loadImage = (src) =>
+  new Promise((res) => {
+    const i = new Image();
+    i.decoding = "async";
+    i.onload = () => (i.decode ? i.decode().catch(() => {}).then(() => res(i)) : res(i));
+    i.onerror = () => res(null);
+    i.src = src;
+  });
+
+// ---------------------------------------------------------------- story
+const TEXT_POOL = "radial-gradient(ellipse at center, rgba(3,4,10,0.66) 0%, rgba(3,4,10,0.4) 48%, transparent 75%)";
+const FEATHER = "radial-gradient(ellipse 72% 76% at 50% 50%, #000 40%, rgba(0,0,0,0.35) 72%, transparent 100%)";
+const CHAPTERS = [...ABOUT_STAGES.filter((s) => s.media || s.bridge), { id: "home-invitation", invitation: true }];
+
+const Chapter = ({ s, load }) => {
+  if (s.invitation) {
+    return (
+      <div className="relative flex flex-col items-center px-8 text-center">
+        <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 h-[150%] w-[140%] -translate-x-1/2 -translate-y-1/2" style={{ background: TEXT_POOL }} />
+        <NorthStarMarkImage className="w-[clamp(4.5rem,18vw,6rem)]" />
+        <h2 className="font-display mt-8 max-w-md text-3xl leading-tight text-[var(--sm-white)] text-legible sm:text-4xl">
+          If this resonates, <span className="text-gold-grad">walk with me.</span>
+        </h2>
+        <p className="font-body mt-4 max-w-sm text-lg italic text-white/80 text-legible">Join the FAMS for new songs, shows and gatherings, first.</p>
+        <div className="mt-9 flex flex-col items-center gap-4">
+          <JoinListButton source="Home" className="btn-star rounded-full px-8 py-3.5 font-label text-sm tracking-[0.12em]">
+            Join the FAMS
+          </JoinListButton>
+          <Link to="/artful-mastermind" className="font-label text-xs uppercase tracking-[0.28em] text-[var(--sm-gold-light)] underline-offset-4 hover:underline">
+            The Artful Mastermind
+          </Link>
+          <Link to="/music" className="font-label text-xs uppercase tracking-[0.28em] text-[var(--sm-gold-light)] underline-offset-4 hover:underline">
+            Hear the music
+          </Link>
+        </div>
+        <p className="font-script mt-9 text-[2.3rem] leading-none text-[var(--sm-gold-light)] text-legible">— {ARTIST_NAME.split(" ")[0]}</p>
+      </div>
+    );
+  }
+  if (s.bridge) {
+    return (
+      <p style={{ background: TEXT_POOL }} className="font-body max-w-sm px-8 py-16 text-center text-2xl italic leading-snug text-white/90 text-legible">
+        {s.body}
+      </p>
+    );
+  }
+  const words = s.body.join(" ").split(/\s+/).length;
+  const fit = words > 70 ? "ch-long" : words > 48 ? "ch-mid" : "";
+  return (
+    <div className={`chapter-spread ${fit} flex h-full w-full flex-col items-center justify-center px-6 pb-20 pt-16 text-center`}>
+      <img
+        src={load ? s.media : undefined}
+        alt=""
+        className="chapter-fig max-h-[min(42svh,calc(100svh-29rem))] w-auto max-w-[88%] select-none object-contain"
+        style={{ WebkitMaskImage: FEATHER, maskImage: FEATHER }}
+      />
+      <div className="chapter-text flex flex-col items-center">
+        {s.kicker && <span className="chapter-kicker font-script mt-4 text-[1.6rem] leading-none text-[var(--sm-gold-light)] text-legible">{s.kicker}</span>}
+        {s.title && <h2 className="chapter-title font-display mt-2 text-3xl leading-tight text-[var(--sm-white)] text-legible">{s.title}</h2>}
+        <div className="chapter-body relative mt-3 max-w-sm space-y-3 sm:max-w-md">
+          <div aria-hidden className="absolute -inset-x-10 -inset-y-12 -z-10" style={{ background: TEXT_POOL }} />
+          {s.body.map((b, i) => (
+            <p key={i} className="font-body text-[1.08rem] leading-relaxed text-white/90 text-legible">
+              {b}
+            </p>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------- the world
+export const DiegoWorld = () => {
+  const [lay, setLay] = useState(() => computeLayout(window.innerWidth, window.innerHeight));
+  const [phase, setPhase] = useState("portal"); // portal | intro | world
+  const [free, setFree] = useState(false); // the scroll world is ours
+  const [loadLayers, setLoadLayers] = useState(false);
+  const [heroOn, setHeroOn] = useState(false);
+  const [glFailed, setGlFailed] = useState(false);
+
+  const rootRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const worldRef = useRef(null);
+  const layerRefs = useRef({});
+  const layerImgRefs = useRef({});
+  const living = useRef({});
+  const loopRef = useRef(null);
+  const flightRef = useRef(null);
+  const cutoutRef = useRef(null);
+  const stageRef = useRef(null);
+  const landingRef = useRef(null); // the no-WebGL reveal
+  const canvasRef = useRef(null);
+  const portalUiRef = useRef(null);
+  const heroRef = useRef(null);
+  const hintRef = useRef(null);
+  const veilRef = useRef(null);
+  const chapterRefs = useRef([]);
+  const layRef = useRef(lay);
+  layRef.current = lay;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const { tilt: phoneTilt, enable: enableTilt } = useTilt();
+
+  // everything the frame loop reads and writes, outside React
+  const S = useRef({
+    t: 0, // the virtual time (computers: eased after the scroll)
+    tapAt: 0,
+    endedAt: 0,
+    broken: false, // the flight video gave up: carry on by the clock
+    kicked: false,
+    lastVT: -1,
+    lastVTAt: 0,
+    swapAt: 0,
+    layersIn: 0,
+    layersAsked: 0,
+    ys: 0,
+    lockUntil: 0,
+    tiltX: 0,
+    tiltY: 0,
+    mouse: { x: 0, y: 0 },
+    gl: null,
+    water: null,
+    loopPaused: false,
+    blob: null,
+    heroShown: false,
+    heroOff: false,
+    freeAt: 0,
+    test: null,
+  }).current;
+
+  const total = WORLD.layers.length + 2; // + the jaguar's two copies
+  const portrait = lay.portrait;
+
+  // ---- the page: Home scrolls inside its own frame
+  useEffect(() => {
+    document.documentElement.classList.add("world-home");
+    return () => document.documentElement.classList.remove("world-home");
+  }, []);
+
+  // ---- layout
+  useEffect(() => {
+    let raf = 0;
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setLay(computeLayout(window.innerWidth, window.innerHeight)));
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // ---- the GL canvas (screen-sized; DPR capped)
+  useLayoutEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, DESKTOP ? 2 : 1.5, Math.sqrt(4.2e6 / (lay.W * lay.H)));
+    c.width = Math.round(lay.W * dpr);
+    c.height = Math.round(lay.H * dpr);
+    S.dpr = dpr;
+  }, [lay, S]);
+
+  // ---- warm up: the GL, its two pictures, and the flight (into memory)
+  useEffect(() => {
+    let alive = true;
+    const gl = createIntroGL(canvasRef.current, {
+      onLost: () => {
+        S.gl = null;
+        setGlFailed(true);
+      },
+    });
+    if (!gl) setGlFailed(true);
+    S.gl = gl;
+    Promise.all([loadImage(MEDIA.cutout), loadImage(MEDIA.landing)]).then(([cut, land]) => {
+      if (!alive || !S.gl) return;
+      try {
+        if (cut) S.gl.setDiego(cut);
+        if (land) S.gl.setPaint(land);
+      } catch (e) {
+        S.gl = null;
+        setGlFailed(true);
+      }
+    });
+    // the flight, fetched whole a moment after the portal is up (Sierra,
+    // Burnell): no network seeks while scrubbing, no stall mid-flight
+    const src = pickTransition(window.innerWidth < window.innerHeight, DESKTOP);
+    let warmed = false;
+    const warm = () => {
+      if (warmed || !alive) return;
+      warmed = true;
+      fetch(src)
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((b) => {
+          if (!alive || !b) return;
+          S.blob = URL.createObjectURL(b);
+          const v = flightRef.current;
+          // only if nothing has started on the network copy
+          if (v && !v.getAttribute("src")) {
+            v.src = S.blob;
+            v.load();
+          }
+        })
+        .catch(() => {});
+      if (DESKTOP) setLoadLayers(true);
+    };
+    const loop = loopRef.current;
+    let warmT = setTimeout(warm, WARM_FALLBACK_MS);
+    const onPlaying = () => {
+      clearTimeout(warmT);
+      warmT = setTimeout(warm, WARM_DELAY_MS);
+    };
+    loop?.addEventListener("playing", onPlaying, { once: true });
+    // a test hook like the prototype's: ?t=seconds into the flight
+    const q = new URLSearchParams(window.location.search).get("t");
+    if (q != null && !Number.isNaN(parseFloat(q))) S.test = parseFloat(q);
+    return () => {
+      alive = false;
+      clearTimeout(warmT);
+      loop?.removeEventListener("playing", onPlaying);
+      S.gl?.destroy();
+      S.gl = null;
+      if (S.blob) URL.revokeObjectURL(S.blob);
+    };
+  }, [S]);
+
+  // ---- the world's water (once its layers are in)
+  useEffect(() => {
+    if (!loadLayers) return;
+    const fx = new WaterFX({ refs: living, layerImgs: layerImgRefs.current, phone: PHONE_ASSETS });
+    S.water = fx;
+    fx.init();
+    return () => {
+      S.water = null;
+    };
+  }, [loadLayers, S]);
+
+  const onLayerLoad = useCallback(
+    (e) => {
+      const img = e.currentTarget;
+      const done = () => {
+        S.layersIn += 1;
+      };
+      if (img.decode) img.decode().then(done, done);
+      else done();
+    },
+    [S]
+  );
+
+  // ---- the tap (phones and tablets)
+  const begin = useCallback(() => {
+    if (phase !== "portal") return;
+    enableTilt();
+    const v = flightRef.current;
+    S.tapAt = performance.now() / 1000;
+    S.endedAt = 0;
+    S.lastVT = -1;
+    S.lastVTAt = performance.now();
+    if (REDUCE) {
+      // no flight: the world fades in, already at the star
+      S.broken = true;
+      S.tapAt -= REVEAL_END;
+      setLoadLayers(true);
+      setPhase("intro");
+      return;
+    }
+    if (v) {
+      if (!v.getAttribute("src")) v.src = S.blob || pickTransition(window.innerWidth < window.innerHeight, false);
+      v.currentTime = 0;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => (S.broken = true));
+      afterFirstFrame(v, () => {
+        v.style.transition = `opacity ${CROSSFADE}s linear`;
+        v.style.opacity = "1";
+        setTimeout(() => loopRef.current && loopRef.current.pause(), 300);
+      });
+      v.addEventListener(
+        "ended",
+        () => {
+          S.endedAt = performance.now() / 1000;
+          setLoadLayers(true);
+        },
+        { once: true }
+      );
+    } else S.broken = true;
+    setPhase("intro");
+  }, [phase, S, enableTilt]);
+
+  // computers: the first scroll starts the intro
+  useEffect(() => {
+    if (!DESKTOP) return;
+    const sc = scrollerRef.current;
+    const onScroll = () => {
+      if (phase === "portal" && sc.scrollTop > 2) {
+        const v = flightRef.current;
+        if (v && !v.getAttribute("src")) {
+          v.src = S.blob || pickTransition(false, true);
+          v.load();
+        }
+        setPhase("intro");
+      }
+    };
+    sc.addEventListener("scroll", onScroll, { passive: true });
+    return () => sc.removeEventListener("scroll", onScroll);
+  }, [phase, S]);
+
+  // computers: the mouse leans the world
+  useEffect(() => {
+    if (!DESKTOP) return;
+    const onMove = (e) => {
+      S.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      S.mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [S]);
+
+  // the wheel's enter-lock (no momentum carried over into the world)
+  useEffect(() => {
+    const sc = scrollerRef.current;
+    const onWheel = (e) => {
+      if (performance.now() < S.lockUntil) e.preventDefault();
+    };
+    sc.addEventListener("wheel", onWheel, { passive: false });
+    return () => sc.removeEventListener("wheel", onWheel);
+  }, [S]);
+
+  // ---- the frame loop
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const sc = scrollerRef.current;
+    const offscreen = {};
+    const setOff = (key, off) => {
+      if (offscreen[key] === off) return;
+      offscreen[key] = off;
+      const el = layerRefs.current[key];
+      if (el) el.classList.toggle("is-offscreen", off);
+      if (S.water && (key === "lake" || key === "clearing" || key === "mountains")) {
+        S.water.visible[key === "clearing" ? "stream" : key === "mountains" ? "waterfall" : "lake"] = !off;
+      }
+    };
+    let swapped = false;
+    let glCleared = false;
+    let shownWorld = -1;
+    let loadLayersNow = false;
+
+    const frame = (nowMs) => {
+      raf = requestAnimationFrame(frame);
+      const L = layRef.current;
+      const now = nowMs / 1000;
+      const dts = Math.min(0.1, (nowMs - last) / 1000);
+      last = nowMs;
+      const T = now;
+
+      // ---------- the intro's clocks
+      let t = 0; // since the flight began (the dissolve's clock)
+      let ft = 0; // the flight's own clock (video time, carried on past its end)
+      const phase = phaseRef.current;
+      if (S.test != null && !swapped) {
+        t = ft = S.test;
+        const v = flightRef.current;
+        if (v && t > 0) {
+          if (!v.getAttribute("src")) {
+            v.src = pickTransition(L.portrait, DESKTOP);
+            v.load();
+          }
+          if (v.readyState >= 1 && !v.seeking && Math.abs(v.currentTime - Math.min(t, FLIGHT_END - 0.05)) > 0.03) v.currentTime = Math.min(t, FLIGHT_END - 0.05);
+        }
+        if (S.test > 0 && phase === "portal") setPhase("intro");
+      } else if (DESKTOP) {
+        // computers: scroll position -> t (eased), both ways
+        if (!swapped) {
+          const max = sc.scrollHeight - sc.clientHeight;
+          const p = max > 0 ? clamp01(sc.scrollTop / max) : 0;
+          const target = Math.min(REVEAL_END, p * (REVEAL_END + 0.12));
+          S.t += (target - S.t) * (1 - Math.exp(-dts * SCRUB_EASE));
+          if (Math.abs(target - S.t) < 0.002) S.t = target;
+          t = ft = S.t;
+          const v = flightRef.current;
+          if (v && v.readyState >= 1 && !v.seeking) {
+            const want = Math.min(t, FLIGHT_END - 0.02);
+            if (Math.abs(v.currentTime - want) > 0.02) v.currentTime = want;
+          }
+        }
+      } else if (phase !== "portal") {
+        const v = flightRef.current;
+        t = now - S.tapAt;
+        if (S.broken || !v) ft = t;
+        else if (S.endedAt) ft = FLIGHT_END + (now - S.endedAt);
+        else {
+          ft = v.currentTime || 0;
+          // stall watch: kick it once, then go on by the clock
+          if (ft !== S.lastVT) {
+            S.lastVT = ft;
+            S.lastVTAt = nowMs;
+          } else if (nowMs - S.lastVTAt > STALL_MS && t > 0.4) {
+            if (!S.kicked) {
+              S.kicked = true;
+              S.lastVTAt = nowMs;
+              v.play().catch(() => {});
+            } else {
+              S.broken = true;
+              S.tapAt = now - Math.max(t, ft);
+            }
+          }
+          if (ft >= FLIGHT_END - 0.05 && !S.endedAt) {
+            S.endedAt = now;
+            setLoadLayers(true);
+          }
+          // failsafe: never longer than the video and a bit
+          if (t > FLIGHT_END + 2.5 && !S.endedAt) S.broken = true;
+        }
+        if (S.broken && ft >= FLIGHT_END - 0.5 && !loadLayersNow) {
+          loadLayersNow = true;
+          setLoadLayers(true);
+        }
+      }
+
+      // ---------- the portal and the flight (before the swap)
+      if (!swapped) {
+        const v = flightRef.current;
+        const loop = loopRef.current;
+        if (DESKTOP || S.test != null) {
+          // the scrub crossfades loop -> flight by t, both ways
+          if (v) v.style.opacity = String(clamp01(t / CROSSFADE));
+          if (loop) {
+            if (t > CROSSFADE + 0.05 && !S.loopPaused) {
+              loop.pause();
+              S.loopPaused = true;
+            } else if (t <= CROSSFADE && S.loopPaused) {
+              S.loopPaused = false;
+              loop.play().catch(() => {});
+            }
+          }
+        }
+        if (S.broken && v) v.style.opacity = "0";
+        if (portalUiRef.current) portalUiRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
+        const tl = timeline(t, ft);
+        // Diego: his own image at rest; the shader dissolves him
+        if (cutoutRef.current) {
+          const on = S.gl && S.gl.hasDiego ? (t > 0 ? 0 : 1) : 1 - tl.dprog;
+          cutoutRef.current.style.opacity = String(on);
+        }
+        if (S.gl && S.gl.ready) {
+          if (t > 0 || ft > 0) {
+            S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr });
+            glCleared = false;
+          } else if (!glCleared) {
+            S.gl.clear();
+            glCleared = true;
+          }
+        } else if (landingRef.current) {
+          landingRef.current.style.opacity = String(clamp01(tl.R / 1.35));
+        }
+        // the swap: the world's layers take over at 8.6s, once they're in
+        const ready = S.layersIn >= total;
+        if (ft >= REVEAL_END - 0.001 && t > 0) {
+          if (!S.layersAsked) {
+            S.layersAsked = nowMs;
+            setLoadLayers(true);
+          }
+          if (ready || nowMs - S.layersAsked > LAYERS_WAIT_MS) {
+            swapped = true;
+            S.swapAt = now;
+            S.ys = 0;
+            setPhase("world");
+          }
+        }
+      }
+
+      // ---------- the world
+      if (!swapped) return;
+      const ws = now - S.swapAt;
+      const pullS = L.portrait && !REDUCE ? PULL[1] + 0.2 : 0;
+      const holdS = REDUCE ? 0 : WORLD.holdS;
+      const driftS = REDUCE ? 0.01 : WORLD.driftS;
+      const driftAt = Math.max(holdS, pullS);
+      const fade = seg(ws, 0, 0.8);
+      if (worldRef.current && fade !== shownWorld) {
+        shownWorld = fade;
+        worldRef.current.style.opacity = String(fade);
+      }
+      // the GL holds the reveal's last frame under the fade-in, then rests
+      if (S.gl && S.gl.ready) {
+        if (fade < 1) S.gl.render({ dt: 99, ft: REVEAL_END, T, win: L.win, dpr: S.dpr });
+        else if (!glCleared) {
+          S.gl.clear();
+          glCleared = true;
+        }
+      }
+      if (fade >= 1) {
+        // the intro stage (portal loop, flight, Diego) is done: not drawn at all
+        if (stageRef.current && stageRef.current.style.visibility !== "hidden") {
+          stageRef.current.style.visibility = "hidden";
+          flightRef.current?.pause();
+          loopRef.current?.pause();
+        }
+      }
+      // the camera: hold, then drift up to the star
+      const unitsTall = L.H / L.world.k;
+      const camBottom = Math.min(WORLD.bottom, Math.max(WORLD.hero + 150, WORLD.canvasH - 0.8 * unitsTall));
+      const descentPx = (DESCENT_SVH / 100) * L.H;
+      let cam;
+      let rq = 0; // the descent's progress (eased), 0 until the world is free
+      const dr = seg(ws, driftAt, driftAt + driftS);
+      if (dr < 1) {
+        cam = C0 + (WORLD.hero - C0) * ease(dr);
+        if (!S.heroShown && ws >= driftAt) {
+          S.heroShown = true;
+          setHeroOn(true);
+        }
+      } else {
+        if (!S.freeAt) {
+          S.freeAt = nowMs;
+          S.lockUntil = nowMs + ENTER_LOCK_MS;
+          if (!S.heroShown) {
+            S.heroShown = true;
+            setHeroOn(true);
+          }
+          setFree(true);
+        }
+        const target = sc.scrollTop;
+        S.ys += (target - S.ys) * (1 - Math.exp(-dts * SCROLL_EASE));
+        if (Math.abs(target - S.ys) < 0.3) S.ys = target;
+        const q = clamp01(S.ys / descentPx);
+        rq = ramp(q);
+        cam = WORLD.hero + (camBottom - WORLD.hero) * rq;
+        // the hero leaves as the descent begins; Scroll to explore with it
+        const off = S.ys > L.H * 0.06;
+        if (off !== S.heroOff) {
+          S.heroOff = off;
+          heroRef.current?.classList.toggle("off", off);
+          hintRef.current?.classList.toggle("off", off);
+        }
+        // snap only after the descent (never during it)
+        sc.classList.toggle("snap-on", sc.scrollTop > descentPx - L.H * 0.4);
+        // the chapters arrive over the dark floor
+        if (veilRef.current) veilRef.current.style.opacity = String(0.55 * seg(S.ys, descentPx * 0.75, descentPx + L.H * 0.4));
+        const st = sc.scrollTop;
+        chapterRefs.current.forEach((el, i) => {
+          if (!el) return;
+          const top = descentPx + i * L.H;
+          const d = Math.abs(st - top) / L.H;
+          el.style.opacity = String(clamp01(1.25 - d * 1.6));
+        });
+      }
+      // overscan, parallax and tilt grow in with the drift
+      const ov = REDUCE ? 1 : ease(dr);
+      const pull = L.portrait && !REDUCE ? 1 - ease(seg(ws, PULL[0], PULL[1])) : 0;
+      const ps = 1 + (L.pull.s - 1) * pull;
+      const px = L.pull.x * pull;
+      const py = L.pull.y * pull;
+      const z = 1 + OVERSCAN * ov;
+      const ax = L.W / 2;
+      const ay = L.H * 0.3;
+      if (worldRef.current) {
+        worldRef.current.style.transform = `translate3d(${(ax * (1 - z) + px * z).toFixed(2)}px,${(ay * (1 - z) + py * z).toFixed(2)}px,0) scale(${(ps * z).toFixed(5)})`;
+      }
+      // tilt (computers: the mouse; phones: the phone)
+      const tx = DESKTOP ? S.mouse.x : phoneTilt.current.x;
+      const ty = DESKTOP ? S.mouse.y : phoneTilt.current.y;
+      S.tiltX += (tx - S.tiltX) * TILT_EASE;
+      S.tiltY += (ty - S.tiltY) * TILT_EASE;
+      const k = L.world.k;
+      for (const Ly of WORLD.layers) {
+        const el = layerRefs.current[Ly.key];
+        if (!el) continue;
+        const off = layerOffset(cam, Ly.depth);
+        const y = (Ly.y / WORLD.scale - off) * k;
+        const dn = (Ly.depth - 0.45) / (1.7 - 0.45);
+        const x = REDUCE ? 0 : -S.tiltX * TILT_X * L.W * dn * ov;
+        const yy = REDUCE ? 0 : -S.tiltY * TILT_Y * L.H * dn * ov;
+        el.style.transform = `translate3d(${x.toFixed(2)}px,${(y + yy).toFixed(2)}px,0)`;
+        // off screen? (its box vs the screen, generously)
+        const h = (Ly.h / WORLD.scale) * k;
+        const topS = L.world.top + y;
+        setOff(Ly.key, topS > L.H * 1.1 || topS + h < -L.H * 0.1);
+      }
+      // the clouds drift sideways, slowly (solid, no fade)
+      const clouds = layerImgRefs.current.clouds;
+      if (clouds && !REDUCE) clouds.style.transform = `translate3d(${(Math.sin(T * 0.07) * 0.012 * L.world.width).toFixed(2)}px,0,0)`;
+      // the jaguar steps out of the shadows while descending: camera 470 ->
+      // 620 of the 180 -> 950 descent, as a share of it, so on a portrait
+      // phone (whose whole world is on screen and descends less) it still
+      // waits for the scroll; hidden at the landing and through the drift
+      const span = WORLD.bottom - WORLD.hero;
+      const j = seg(rq, (WORLD.jaguar.from - WORLD.hero) / span, (WORLD.jaguar.to - WORLD.hero) / span);
+      const jag = living.current.jaguar;
+      if (jag) {
+        jag.style.opacity = String(Math.min(1, j * 1.6));
+        jag.style.transform = `translate3d(${((1 - j) * WORLD.jaguar.slide) / 10}em,0,0)`;
+        if (living.current.jaguarBright) living.current.jaguarBright.style.opacity = String(j);
+      }
+      S.water?.frame(nowMs);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [S, total, phoneTilt]);
+
+  // the scroller: computers scrub the flight in it; then it's the world's
+  useEffect(() => {
+    const sc = scrollerRef.current;
+    if (phase === "world") {
+      sc.scrollTop = 0;
+      S.ys = 0;
+    }
+  }, [phase, S]);
+  useEffect(() => {
+    if (free) scrollerRef.current?.focus({ preventScroll: true });
+  }, [free]);
+
+  // ---- render
+  const stageStyle = { left: lay.stageL, top: lay.stageT, width: lay.stageW, height: lay.stageH };
+  const scrubbing = DESKTOP && phase !== "world";
+  const layerSrc = (Ly) => (PHONE_ASSETS ? Ly.srcPhone : Ly.src);
+  const worldW = lay.world.width;
+
+  return (
+    <div ref={rootRef} className="diego-world fixed inset-0 overflow-hidden bg-[var(--sm-black)]" data-phase={phase}>
+      {/* the intro stage: portal loop, flight, Diego */}
+      {
+        <div ref={stageRef} className="pointer-events-none absolute" style={stageStyle}>
+          <video
+            ref={loopRef}
+            className="absolute inset-0 h-full w-full object-cover"
+            muted
+            loop
+            playsInline
+            autoPlay
+            preload="auto"
+            poster={MEDIA.loopPoster}
+            aria-hidden
+          >
+            {NO_H264 ? null : <source src={MEDIA.loop} type="video/mp4" />}
+            <source src={MEDIA.loopWebm} type="video/webm" />
+          </video>
+          <video ref={flightRef} className="absolute inset-0 h-full w-full object-cover" muted playsInline preload="auto" poster="/diego-transition-first.webp" style={{ opacity: 0 }} aria-hidden />
+          {/* iOS: a near-invisible layer over playing video keeps it composited */}
+          <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.012)" }} />
+          <img ref={landingRef} src={glFailed ? MEDIA.landing : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
+          <img ref={cutoutRef} src={MEDIA.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />
+        </div>
+      }
+
+      {/* the painted world (shown at the swap) */}
+      <div ref={worldRef} aria-hidden className="pointer-events-none absolute inset-0 origin-top-left" style={{ opacity: 0, willChange: phase === "world" ? "transform, opacity" : undefined }}>
+        {WORLD.layers.map((Ly) => (
+          <div
+            key={Ly.key}
+            ref={(el) => (layerRefs.current[Ly.key] = el)}
+            className={`world-layer absolute layer-${Ly.key}`}
+            style={{
+              left: lay.world.left,
+              top: lay.world.top,
+              width: worldW,
+              height: (Ly.h / 1920) * worldW,
+              fontSize: `${(worldW / 1920) * 10}px`,
+              transform: `translate3d(0,${((Ly.y / WORLD.scale - C0) * lay.world.k).toFixed(2)}px,0)`,
+            }}
+          >
+            {loadLayers && (
+              <img
+                ref={(el) => (layerImgRefs.current[Ly.key] = el)}
+                src={layerSrc(Ly)}
+                alt=""
+                draggable={false}
+                decoding="async"
+                onLoad={onLayerLoad}
+                onError={onLayerLoad}
+                className="absolute inset-0 h-full w-full select-none"
+              />
+            )}
+            {Ly.key === "shore" && loadLayers && (
+              // the jaguar's two copies count toward "the layers are in"
+              <span className="hidden">
+                <img src={WORLD.jaguar.src} alt="" onLoad={onLayerLoad} onError={onLayerLoad} />
+                <img src={WORLD.jaguar.dark} alt="" onLoad={onLayerLoad} onError={onLayerLoad} />
+              </span>
+            )}
+            <LivingFor layerKey={Ly.key} refs={living} load={phase === "world"} />
+          </div>
+        ))}
+        {/* the forest floor darkens a little more under the story */}
+        <div ref={veilRef} className="absolute inset-0 bg-[#03040a]" style={{ opacity: 0 }} />
+      </div>
+
+      {/* the dissolve, the stardust, the star, the reveal */}
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+
+      {/* the hero (fades in during the drift) */}
+      <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
+        <div className="hero-col absolute left-1/2 top-[56%] flex w-[min(90%,44rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
+          <NorthStarMarkImage className="hero-mark w-[clamp(6.5rem,13vw,9.5rem)]" />
+          <p className="hero-summary font-display mt-6 text-[clamp(1.25rem,2.3vw,1.85rem)] leading-snug tracking-[0.04em] text-[var(--sm-white)] text-legible">{HERO_SUMMARY}</p>
+          <p className="hero-quote font-script mt-3 text-[clamp(1.7rem,3vw,2.5rem)] leading-tight text-[var(--sm-gold-light)] text-legible">“{HERO_QUOTE}”</p>
+          <p className="hero-intro font-body mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.15rem)] leading-relaxed text-white/85 text-legible">{HERO_INTRO}</p>
+        </div>
+        <p className="hero-title font-script absolute right-[5%] top-[15%] max-w-[46%] text-right text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>
+      </div>
+      <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`} aria-hidden>
+        <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
+        <i className="world-hint-line" />
+      </div>
+
+      {/* the scroller: the flight's scrub on computers, then the world's
+          descent and the story */}
+      <div
+        ref={scrollerRef}
+        tabIndex={-1}
+        className="world-scroller absolute inset-0 outline-none"
+        style={{ overflowY: scrubbing || free ? "auto" : "hidden" }}
+        data-testid="world-scroller"
+      >
+        {phase !== "world" ? (
+          <div aria-hidden style={{ height: DESKTOP ? `calc(${SCRUB_SVH}vh + 100vh)` : "100%" }} className="scrub-track" />
+        ) : (
+          <div className="relative">
+            <div aria-hidden style={{ height: `${DESCENT_SVH}svh` }} className="descent-track" />
+            <section aria-label={`${ARTIST_NAME}'s story`}>
+              {CHAPTERS.map((s, i) => (
+                <div key={s.id} ref={(el) => (chapterRefs.current[i] = el)} className="world-chapter relative flex h-[100svh] items-center justify-center" style={{ opacity: 0 }}>
+                  <Chapter s={s} load={free} />
+                </div>
+              ))}
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* the portal's call */}
+      <div ref={portalUiRef} className="absolute inset-0 pointer-events-none" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
+        {DESKTOP ? (
+          <div className={`portal-prompt absolute flex flex-col items-center gap-3 ${portrait ? "bottom-[7%] left-1/2 -translate-x-1/2" : "bottom-[13%] left-[8%]"}`}>
+            <span className="font-script text-[clamp(1.9rem,2.6vw,2.6rem)] leading-none text-[var(--sm-gold-light)] text-legible">{PORTAL_PROMPT_DESKTOP}</span>
+            <i className="world-hint-line" />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={begin}
+            className={`portal-start pointer-events-auto absolute ${portrait ? "bottom-[7%] left-1/2 -translate-x-1/2" : "bottom-[13%] left-[8%]"}`}
+            style={{ visibility: phase === "portal" ? undefined : "hidden" }}
+            data-testid="portal-start"
+          >
+            {PORTAL_BUTTON}
+          </button>
+        )}
+      </div>
+
+      <WorldProgress active={free} scrollerRef={scrollerRef} />
+    </div>
+  );
+};
+
+export default DiegoWorld;

@@ -1,0 +1,18 @@
+{
+  "focusSong": {
+    "title": "Follow The North Star",
+    "status": "Coming soon",
+    "about": "The song lives by the shore of a huge mystical lake Diego calls the Crystal Lake, under aurora light and vibrant stars. The North Star shines up above, but the true north star is found within: your heart, your inner compass, where all directions meet. It's about alignment with self, and transmuting old pain stories into sacred direction and purpose."
+  },
+  "oneSong": {
+    "title": "Musiquita",
+    "artists": "CYMA, Loli Cósmica & Cuervo Cuervo",
+    "reason": "This song is about calling out in sacred prayer for music to make way to our path, and to bring in all of what is beautiful. That's where I've found myself at this point in my life.",
+    "url": "https://www.youtube.com/results?search_query=Musiquita+CYMA+Loli+C%C3%B3smica+Cuervo+Cuervo"
+  },
+  "youtubeUrl": "https://youtube.com/@diegoyirath",
+  "musicVideos": [],
+  "platformLinks": [
+    { "href": "https://youtube.com/@diegoyirath", "label": "YouTube" }
+  ]
+}

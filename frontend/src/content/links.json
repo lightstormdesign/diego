@@ -1,0 +1,17 @@
+{
+  "socials": [
+    { "href": "https://www.instagram.com/diegoyirath", "label": "Instagram" },
+    { "href": "https://www.facebook.com/share/1ASRR9dYvs/", "label": "Facebook" },
+    { "href": "https://youtube.com/@diegoyirath", "label": "YouTube" },
+    { "href": "https://www.skool.com/artful-mastermind-3129/about", "label": "Skool" }
+  ],
+  "listName": "the FAMS",
+  "listIncentive": "Unreleased songs, behind-the-scenes, inspirational texts, and exclusive discounts and perks at live events.",
+  "contactEmail": "diegoyirath@gmail.com",
+  "bookingEmail": "diegoyirath@gmail.com",
+  "location": "Fort Worth, Texas",
+  "mastermind": {
+    "url": "https://www.skool.com/artful-mastermind-3129/about",
+    "name": "Artful Mastermind"
+  }
+}

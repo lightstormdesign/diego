@@ -1,0 +1,51 @@
+{
+  "name": "diego-yirath-website",
+  "compatibility_date": "2026-08-01",
+  // worker/index.js: the forms, the FAMS list and each page's search and
+  // link-preview text; everything else is the built site, served straight
+  // from the assets below.
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./frontend/build",
+    "binding": "ASSETS",
+    // Multi-page React Router site: serve index.html for /about, /epk etc.
+    // so direct links and refreshes don't 404.
+    "not_found_handling": "single-page-application",
+    // the worker answers the API, and writes each page's title and
+    // description into its HTML (search engines and link previews)
+    "run_worker_first": [
+      "/api/*",
+      "/",
+      "/about", "/about/",
+      "/music", "/music/",
+      "/tour", "/tour/",
+      "/epk", "/epk/",
+      "/community", "/community/",
+      "/artful-mastermind", "/artful-mastermind/",
+      "/contact", "/contact/",
+      "/privacy", "/privacy/",
+      "/connect", "/connect/",
+      "/edit", "/edit/*",
+      "/admin", "/admin/",
+      "/robots.txt",
+      "/sitemap.xml"
+    ]
+  },
+  // The forms (worker/forms.js). Secrets go in the Cloudflare dashboard
+  // (Worker > Settings > Variables and Secrets), never in this file:
+  //   RESEND_API_KEY      sends the contact/booking emails (resend.com)
+  //   TURNSTILE_SECRET    optional spam check (Cloudflare Turnstile)
+  //   ADMIN_KEY           the password for Diego's admin page (/admin)
+  //   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET  the site editor (/edit) sign-in
+  // FORM_FROM must be on a domain verified in Resend.
+  "vars": {
+    "FORM_FROM": "Diego Yirath Website <forms@lightstorm.co>",
+    "CONTACT_TO": "diegoyirath@gmail.com",
+    "BOOKING_TO": "diegoyirath@gmail.com"
+  }
+  // The FAMS list's database (D1). Create it in Diego's Cloudflare account
+  // (Storage & Databases > D1 > Create, name it "diego-fams"), then add its
+  // binding here and redeploy:
+  //   ,"d1_databases": [{ "binding": "DB", "database_name": "diego-fams", "database_id": "<the new database's id>" }]
+  // Until then, sign-ups fall back to emailing Diego (or a pre-filled email).
+}
