@@ -240,7 +240,7 @@ export const DiegoWorld = () => {
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
   const hintRef = useRef(null);
-  const titleRef = useRef(null); // computers: Follow the North Star, top right, from the portal to the descent
+  const titleRef = useRef(null); // computers: Follow the North Star, top right, on the portal only
   const beginRef = useRef(null); // ...and Click to enter under it
   const veilRef = useRef(null);
   const chapterRefs = useRef([]);
@@ -648,7 +648,8 @@ export const DiegoWorld = () => {
         }
         if (S.broken && v) v.style.opacity = "0";
         if (portalUiRef.current) portalUiRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
-        if (beginRef.current) beginRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
+        // computers: the title and Click to enter belong to the portal only
+        if (titleRef.current) titleRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
         // fireflies: in once the push is underway (both ways on the scrub)
         setFlies(seg(t, 0.3, 1.3), 0);
         const tl = timeline(t, ft, TIM);
@@ -759,7 +760,6 @@ export const DiegoWorld = () => {
           S.heroOff = off;
           heroRef.current?.classList.toggle("off", off);
           hintRef.current?.classList.toggle("off", off);
-          titleRef.current?.classList.toggle("off", off);
         }
         // snap only after the descent (never during it)
         sc.classList.toggle("snap-on", sc.scrollTop > descentPx - L.H * 0.4);
@@ -960,7 +960,6 @@ export const DiegoWorld = () => {
           <p className="hero-quote font-script mt-3 text-[clamp(1.7rem,3vw,2.5rem)] leading-tight text-[var(--sm-gold-light)] text-legible">“{HERO_QUOTE}”</p>
           <p className="hero-intro font-body mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.15rem)] leading-relaxed text-white/85 text-legible">{HERO_INTRO}</p>
         </div>
-        {!DESKTOP && <p className="hero-title font-script absolute right-[5%] top-[15%] max-w-[46%] text-right text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>}
       </div>
       <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`} aria-hidden>
         <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
@@ -991,14 +990,13 @@ export const DiegoWorld = () => {
         )}
       </div>
 
-      {/* computers: Follow the North Star, top right, from the portal through
-          the flight to the hero (it leaves as the descent begins), with
-          Click to enter under it until the click */}
+      {/* computers: Follow the North Star, top right, on one line, with Click
+          to enter under it: the portal only (gone as the flight starts) */}
       {DESKTOP && (
-        <div ref={titleRef} className="world-title pointer-events-none absolute right-[5%] top-[15%] max-w-[46%]">
+        <div ref={titleRef} className="world-title pointer-events-none absolute right-[5%] top-[15%]" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
           <div className="portal-prompt flex flex-col items-end text-right">
-            <p className="hero-title-text font-script text-[clamp(2.4rem,6vw,5.6rem)] leading-[0.95] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>
-            <div ref={beginRef} className="mt-5 flex flex-col items-center gap-2.5 pr-[0.4em]" style={{ visibility: phase === "world" ? "hidden" : undefined }}>
+            <p className="hero-title-text whitespace-nowrap font-script text-[clamp(2rem,4.2vw,4.6rem)] leading-[1.05] text-[var(--sm-gold-light)]">{HERO_TITLE}</p>
+            <div ref={beginRef} className="mt-5 flex flex-col items-center gap-2.5 pr-[0.4em]">
               <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">{PORTAL_PROMPT_DESKTOP}</span>
               <i className="world-hint-line" />
             </div>

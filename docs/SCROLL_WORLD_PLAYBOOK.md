@@ -80,8 +80,8 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
    world (1.4s) as the hero leaves. In a narrow computer window the pull-back (§3) runs
    then too (1.6s). Phones have no pull-back.
    - The camera stays at the landing: no rise, no zoom. The world only moves down.
-   - Computers: the "Follow the North Star" title stays top right from the portal to the
-     wake. Phones keep the title inside the hero.
+   - "Follow the North Star" is only on the portal: on computers top right, on one line,
+     gone as the flight starts; on phones the pill. The hero has no title.
    - The name is in the header wordmark, not in the hero.
    - The layers overscan 1.6% so parallax and tilt never show an edge.
 6. **Descent.** Scroll takes the camera down: sky → mountains and waterfall → lake →
