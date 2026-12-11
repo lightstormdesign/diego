@@ -1,0 +1,208 @@
+{
+  "canvas": {
+    "width": 1920,
+    "height": 4230,
+    "base_units": "All y values in px on the 1920-wide layer files. The world was designed on a 1024-wide canvas; base_scale=1.875.",
+    "base_scale": 1.875
+  },
+  "camera": {
+    "units": "1024-wide canvas px (multiply by stage_width/1024)",
+    "landing_top": 415.25,
+    "hero_top": 180,
+    "bottom_top": 950,
+    "window_height": 576,
+    "landing_hold_s": 1.0,
+    "drift_up_s": 3.6,
+    "drift_ease": "cosine in-out",
+    "scroll_ease": "cam += (target-cam)*0.08 per frame (or 1-e^(-dt*5))",
+    "layer_offset_formula": "offsetY = (landing_top + (cam - landing_top) * depth) * stage_width/1024, translateY(-offsetY)"
+  },
+  "layers_back_to_front": [
+    {
+      "file": "00_sky",
+      "depth": 0.45
+    },
+    {
+      "file": "01_clouds",
+      "depth": 0.55
+    },
+    {
+      "file": "02_mountains",
+      "depth": 0.75
+    },
+    {
+      "file": "03_lake",
+      "depth": 0.9
+    },
+    {
+      "file": "04_shore",
+      "depth": 1.0
+    },
+    {
+      "file": "05_jaguar",
+      "depth": 1.0
+    },
+    {
+      "file": "06_clearing",
+      "depth": 1.15
+    },
+    {
+      "file": "07_trunk",
+      "depth": 1.3
+    },
+    {
+      "file": "08_foreground",
+      "depth": 1.5
+    },
+    {
+      "file": "09_frame",
+      "depth": 1.7
+    }
+  ],
+  "jaguar": {
+    "note": "Belongs to the shore layer (same depth). Hidden on the landing frame. Steps out of the shadows while descending: opacity and brightness 0.3->1 as cam goes 470->620, sliding ~14 canvas px from the right."
+  },
+  "north_star": {
+    "x": 0.5006,
+    "y_in_landing_frame": 0.0829,
+    "note": "Locked across portal loop, transition first/last frame and the painted landing frame."
+  },
+  "living_elements": {
+    "waterfall": {
+      "x0": 0.1859,
+      "x1": 0.3443,
+      "y0_px": 1324,
+      "y1_px": 1549,
+      "mask": "masks/waterfall-mask.png",
+      "layer": "02_mountains",
+      "effect": "downward-scrolling water texture inside the mask + soft rising mist at the base"
+    },
+    "stream": {
+      "mask": "masks/stream-mask.png",
+      "layer": "06_clearing",
+      "effect": "slow flowing shimmer along the stream path, little sparkles at the cascades"
+    },
+    "lake": {
+      "mask": "masks/lake-mask.png",
+      "layer": "03_lake",
+      "effect": "gentle horizontal shimmer on the reflections (very subtle, approved strength = 0.001 uv sine on the painting reveal)"
+    },
+    "mushrooms_clearing": {
+      "spots": [
+        {
+          "x": 0.9043,
+          "y_px": 2074,
+          "r_px": 59
+        },
+        {
+          "x": 0.8647,
+          "y_px": 2110,
+          "r_px": 43
+        },
+        {
+          "x": 0.8888,
+          "y_px": 2121,
+          "r_px": 7
+        }
+      ],
+      "layer": "06_clearing",
+      "effect": "slow breathing glow, warm gold + dusty pink",
+      "note": "Approximate centres found automatically. Verify against the layer before using."
+    },
+    "mushrooms_lake_purple": {
+      "spots": [
+        {
+          "x": 0.1996,
+          "y_px_canvas1920": 1736,
+          "r_px": 13
+        },
+        {
+          "x": 0.2173,
+          "y_px_canvas1920": 1752,
+          "r_px": 9
+        },
+        {
+          "x": 0.1101,
+          "y_px_canvas1920": 1808,
+          "r_px": 57
+        },
+        {
+          "x": 0.239,
+          "y_px_canvas1920": 1760,
+          "r_px": 12
+        },
+        {
+          "x": 0.2357,
+          "y_px_canvas1920": 1844,
+          "r_px": 6
+        },
+        {
+          "x": 0.125,
+          "y_px_canvas1920": 1873,
+          "r_px": 10
+        }
+      ],
+      "layer": "04_shore",
+      "effect": "slow breathing glow, pale violet",
+      "note": "Approximate centres found automatically. Verify against the layer before using."
+    },
+    "reishi": {
+      "spots": [
+        {
+          "x": 0.6247,
+          "y_px": 2302,
+          "r_px": 7
+        },
+        {
+          "x": 0.6154,
+          "y_px": 2331,
+          "r_px": 5
+        },
+        {
+          "x": 0.769,
+          "y_px": 2369,
+          "r_px": 19
+        },
+        {
+          "x": 0.7911,
+          "y_px": 2378,
+          "r_px": 19
+        },
+        {
+          "x": 0.7262,
+          "y_px": 2421,
+          "r_px": 41
+        },
+        {
+          "x": 0.7582,
+          "y_px": 2425,
+          "r_px": 8
+        },
+        {
+          "x": 0.4397,
+          "y_px": 2461,
+          "r_px": 7
+        },
+        {
+          "x": 0.4609,
+          "y_px": 2467,
+          "r_px": 11
+        },
+        {
+          "x": 0.417,
+          "y_px": 2520,
+          "r_px": 5
+        }
+      ],
+      "layer": "07_trunk",
+      "effect": "slow breathing amber glow, offset phase from the other mushrooms",
+      "note": "Approximate centres found automatically. Verify against the layer before using."
+    },
+    "fireflies": "soft gold dots drifting low in the jungle (shore, clearing and trunk depths), few and slow",
+    "moths": "a few dark fluttering silhouettes near the glowing mushrooms",
+    "birds": "small dark silhouettes crossing the far sky rarely (every 15-20s)",
+    "falling_leaves": "one or two leaves drifting through the foreground now and then",
+    "mist": "soft uneven drifting wisps between the mountain, lake and clearing depths, never symmetrical",
+    "clouds": "the cloud layer drifts sideways very slowly; clouds are solid, no see-through"
+  }
+}
