@@ -17,8 +17,12 @@ export const PageFrame = ({ backdrop, children, testId }) => (
   </div>
 );
 
-export const PageOpening = ({ icon, label, title, script, children, className = "" }) => (
-  <header className={`mx-auto flex max-w-3xl flex-col items-center px-6 pt-36 text-center sm:pt-44 ${className}`}>
+// pool: a soft dark pool behind the text, for pages over a bright backdrop
+export const PageOpening = ({ icon, label, title, script, children, className = "", pool = false }) => (
+  <header className={`relative isolate mx-auto flex max-w-3xl flex-col items-center px-6 pt-36 text-center sm:pt-44 ${className}`}>
+    {pool && (
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[-2rem] sm:-inset-x-10 top-24 -z-10 sm:top-32" style={{ background: "radial-gradient(ellipse at 50% 55%, rgba(5,7,13,0.62) 0%, rgba(5,7,13,0.38) 45%, transparent 72%)" }} />
+    )}
     <Reveal>
       <div className="flex flex-col items-center">
         {icon && <NavIcon name={icon} className="mb-5 h-10 w-10 text-[var(--sm-gold)]" />}

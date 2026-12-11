@@ -7,7 +7,7 @@ import { useTilt } from "@/hooks/useTilt";
 import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_BUTTON, PORTAL_PROMPT_DESKTOP, WORLD } from "@/data/site";
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, REVEAL_END, timeline } from "@/components/site/home/introGL";
-import { LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
+import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
 
 // Diego's Home: the portal, the flight into his world, the drift up to the
 // North Star, and the descent into his story. One timeline, a pure function
@@ -435,6 +435,7 @@ export const DiegoWorld = () => {
     let last = performance.now();
     const sc = scrollerRef.current;
     const offscreen = {};
+    const bandAway = {};
     const setOff = (key, off) => {
       if (offscreen[key] === off) return;
       offscreen[key] = off;
@@ -680,6 +681,20 @@ export const DiegoWorld = () => {
         const h = (Ly.h / WORLD.scale) * k;
         const topS = L.world.top + y;
         setOff(Ly.key, topS > L.H * 1.1 || topS + h < -L.H * 0.1);
+        // its living things: hidden while their band is off screen
+        const band = LIVING_BAND[Ly.key];
+        if (band) {
+          const px = L.world.width / 1920;
+          const b0 = topS + (band[0] - Ly.y) * px;
+          const b1 = topS + (band[1] - Ly.y) * px;
+          const away = b0 > L.H * 1.15 || b1 < -L.H * 0.15;
+          if (away !== bandAway[Ly.key]) {
+            bandAway[Ly.key] = away;
+            const g = el.querySelector("[data-living]");
+            if (g) g.classList.toggle("lw-away", away);
+            else bandAway[Ly.key] = undefined; // not mounted yet: check again
+          }
+        }
       }
       // the clouds drift sideways, slowly (solid, no fade)
       const clouds = layerImgRefs.current.clouds;

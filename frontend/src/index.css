@@ -294,6 +294,8 @@ html.world-home .film-grain { animation: none !important; }
 .world-hero.on .hero-intro { transition-delay: 1.7s; }
 .world-hero.on .hero-title { transition-delay: 2.2s; }
 .world-hero.on.off > * > *, .world-hero.on.off > .hero-title { opacity: 0 !important; transition: opacity 0.9s ease !important; transition-delay: 0s !important; }
+/* gone: not drawn at all once faded (nothing to repaint over the moving world) */
+.world-hero.on.off { visibility: hidden; transition: visibility 0s linear 1s; }
 .hero-title {
   text-shadow: 0 0 22px rgba(243, 210, 139, 0.55), 0 0 60px rgba(243, 210, 139, 0.28), 0 2px 24px rgba(3, 4, 10, 0.6);
 }
@@ -372,7 +374,7 @@ html.world-home .film-grain { animation: none !important; }
    opacity only; paused off screen and for reduced motion) */
 .lw-group { pointer-events: none; }
 .lw-twinkle { border-radius: 50%; animation: lw-twinkle 5s ease-in-out infinite; }
-@keyframes lw-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes lw-twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
 
 .lw-star-halo {
   border-radius: 50%;
@@ -462,8 +464,11 @@ html.world-home .film-grain { animation: none !important; }
 .lw-breathe { animation: lw-breathe 8s ease-in-out infinite; }
 @keyframes lw-breathe { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.95; } }
 
-/* a layer off screen pauses its living things */
+/* a layer off screen pauses its living things; a living group whose band
+   is off screen isn't drawn at all */
 .is-offscreen, .is-offscreen * { animation-play-state: paused !important; }
+.lw-group.lw-away { visibility: hidden; }
+.lw-group.lw-away * { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-breathe, .animate-kenburns, .animate-glow-pulse, .animate-text-glow-pulse, .haze-drift, .marquee-track,

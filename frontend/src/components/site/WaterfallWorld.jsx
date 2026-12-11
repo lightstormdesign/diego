@@ -29,7 +29,7 @@ const ridge = (pts, bottom = H) => {
 };
 
 const FAR = ridge([[0, 560], [120, 520], [260, 470], [380, 500], [520, 455], [640, 500], [760, 520], [900, 470], [1040, 430], [1180, 470], [1300, 450], [1440, 500], [1600, 480]]);
-const MID = ridge([[0, 600], [160, 585], [300, 610], [470, 640], [620, 655], [800, 660], [980, 650], [1120, 630], [1260, 600], [1420, 610], [1600, 590]]);
+const MID = ridge([[0, 700], [160, 690], [300, 712], [470, 735], [620, 748], [800, 752], [980, 745], [1120, 728], [1260, 705], [1420, 712], [1600, 695]], 1400);
 // the cliff the waterfall pours from (left)
 const CLIFF = "M0,1000 L0,250 C60,240 130,262 190,270 C250,278 300,300 342,312 C352,380 350,520 360,640 C372,760 420,860 470,1000 Z";
 const CLIFF_LIGHT = "M300,300 C330,305 342,312 342,312 C352,380 350,520 360,640 C364,690 376,740 392,786";
@@ -152,12 +152,12 @@ const STARS = Array.from({ length: 46 }, (_, i) => {
 
 // one painted layer, moved as a whole by the parallax
 const Layer = ({ depth, children, layerRef }) => (
-  <svg ref={layerRef} data-depth={depth} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full" style={{ willChange: "transform" }} aria-hidden>
+  <svg ref={layerRef} data-depth={depth} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full" style={{ willChange: "transform", overflow: "visible" }} aria-hidden>
     {children}
   </svg>
 );
 
-export const WaterfallWorld = ({ mood = 0 }) => {
+export const WaterfallWorld = ({ mood = 0.35 }) => {
   const rootRef = useRef(null);
   const layers = useRef([]);
   const dawnRef = useRef(null);
@@ -221,27 +221,38 @@ export const WaterfallWorld = ({ mood = 0 }) => {
       </div>
 
       <Layer depth={0.15} layerRef={L(0)}>
+        <path d={FAR} fill="url(#ww-far)" />
+        <path d={FAR.replace(/ L1600,1000 Z$/, "").replace(/^M0,1000 L/, "M")} fill="none" stroke="#f8e6bd" strokeOpacity="0.28" strokeWidth="2" />
+        {/* the bear, walking the far ridge */}
+        <g transform="translate(1080,423) scale(0.9)">
+          <Bear />
+        </g>
+        {/* the first light, rising behind the sea */}
+        <ellipse cx="900" cy="575" rx="620" ry="190" fill="url(#ww-sun)" />
         {/* the ocean at the horizon, gold light on it */}
-        <rect x="0" y="560" width={W} height="140" fill="url(#ww-sea)" />
+        <rect x="0" y="560" width={W} height="840" fill="url(#ww-sea)" />
         <g className="ww-shimmer" stroke="#fff3d2" strokeWidth="1.6" strokeLinecap="round" opacity="0.75">
           {[580, 592, 606, 622, 640].map((y, i) => (
             <path key={y} d={`M${760 + i * 14},${y} L${1060 - i * 10},${y}`} strokeDasharray={`${18 - i * 2} ${14 + i * 4}`} />
           ))}
         </g>
-        <path d={FAR} fill="url(#ww-far)" />
-        {/* the bear, walking the far ridge */}
-        <g transform="translate(1080,423) scale(0.9)">
-          <Bear />
-        </g>
         <defs>
+          <radialGradient id="ww-sun">
+            <stop offset="0" stopColor="#fff6dc" stopOpacity="0.95" />
+            <stop offset="0.3" stopColor="#f3d28b" stopOpacity="0.6" />
+            <stop offset="0.65" stopColor="#d9a0b8" stopOpacity="0.25" />
+            <stop offset="1" stopColor="#d9a0b8" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id="ww-sea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#c48fb3" />
-            <stop offset="0.5" stopColor="#7a6aa8" />
-            <stop offset="1" stopColor="#3f467c" />
+            <stop offset="0" stopColor="#f2c7b4" />
+            <stop offset="0.06" stopColor="#d9a0b8" />
+            <stop offset="0.16" stopColor="#8f7bbd" />
+            <stop offset="0.4" stopColor="#3f467c" />
+            <stop offset="1" stopColor="#1b2448" />
           </linearGradient>
           <linearGradient id="ww-far" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#5a5394" />
-            <stop offset="1" stopColor="#3a3a73" />
+            <stop offset="0" stopColor="#8a78c0" />
+            <stop offset="1" stopColor="#5b5799" />
           </linearGradient>
         </defs>
       </Layer>
@@ -258,22 +269,25 @@ export const WaterfallWorld = ({ mood = 0 }) => {
         </g>
         <defs>
           <linearGradient id="ww-mid" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2f3a6b" />
-            <stop offset="1" stopColor="#1b2448" />
+            <stop offset="0" stopColor="#2b4a5a" />
+            <stop offset="0.3" stopColor="#1d2f45" />
+            <stop offset="1" stopColor="#111a30" />
           </linearGradient>
         </defs>
       </Layer>
 
       <Layer depth={0.6} layerRef={L(2)}>
         {/* the cliff and its waterfall */}
+        <ellipse cx="350" cy="560" rx="90" ry="300" fill="url(#ww-mist)" opacity="0.35" />
         <path d={CLIFF} fill="url(#ww-cliff)" />
+        <path d="M0,998 L470,998 L560,1400 L0,1400 Z" fill="#141a36" />
         <path d={CLIFF_LIGHT} fill="none" stroke="#f3d28b" strokeOpacity="0.25" strokeWidth="3" />
         <clipPath id="ww-fall-clip">
           <path d="M318,306 C332,306 346,310 352,316 C356,420 360,560 372,680 C380,740 392,780 404,812 L322,812 C318,760 316,700 316,640 C314,520 314,400 318,306 Z" />
         </clipPath>
         <path d="M318,306 C332,306 346,310 352,316 C356,420 360,560 372,680 C380,740 392,780 404,812 L322,812 C318,760 316,700 316,640 C314,520 314,400 318,306 Z" fill="url(#ww-water)" />
         <g clipPath="url(#ww-fall-clip)">
-          <g className="ww-fall" stroke="#ffffff" strokeLinecap="round" opacity="0.6">
+          <g className="ww-fall" stroke="#ffffff" strokeLinecap="round" opacity="0.5">
             {Array.from({ length: 22 }, (_, i) => (
               <path key={i} d={`M${318 + (i * 37) % 80},${(i * 53) % 500} l${2 + (i % 3)},${60 + (i * 17) % 90}`} strokeWidth={0.8 + (i % 3) * 0.6} />
             ))}
@@ -307,9 +321,9 @@ export const WaterfallWorld = ({ mood = 0 }) => {
             <stop offset="1" stopColor="#141a36" />
           </linearGradient>
           <linearGradient id="ww-water" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#dfe8ff" stopOpacity="0.75" />
-            <stop offset="0.6" stopColor="#b7c6f0" stopOpacity="0.7" />
-            <stop offset="1" stopColor="#ffffff" stopOpacity="0.85" />
+            <stop offset="0" stopColor="#c9d6ff" stopOpacity="0.45" />
+            <stop offset="0.5" stopColor="#a9bbf0" stopOpacity="0.5" />
+            <stop offset="1" stopColor="#f4f1ff" stopOpacity="0.8" />
           </linearGradient>
           <radialGradient id="ww-mist">
             <stop offset="0" stopColor="#ffffff" stopOpacity="0.75" />
@@ -324,7 +338,7 @@ export const WaterfallWorld = ({ mood = 0 }) => {
         <Palm x={1380} y={1000} s={1.25} />
         <Palm x={1500} y={1000} s={1} color="#0f1816" />
         <Palm x={1250} y={1010} s={0.85} color="#17231f" />
-        <path d="M1100,1000 C1150,900 1260,860 1600,820 L1600,1000 Z" fill="#0f1a17" />
+        <path d="M1100,1000 C1150,900 1260,860 1600,820 L1600,1400 L1100,1400 Z" fill="#0f1a17" />
         <Fern x={1160} y={1000} s={0.9} />
         <Fern x={1560} y={1000} s={1.1} flip />
         {/* the colibri at a flower */}
@@ -359,7 +373,7 @@ export const WaterfallWorld = ({ mood = 0 }) => {
       </Layer>
       {/* a soft painterly grain and a dark foot for legibility */}
       <div className="absolute inset-0 opacity-[0.22]" style={{ backgroundImage: "url(/diego-grain.webp)", backgroundSize: "200px" }} />
-      <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 50% 60% at 50% 42%, rgba(5,7,13,0.5), transparent 70%), linear-gradient(180deg, rgba(5,7,13,0.35), rgba(5,7,13,0) 30%, rgba(5,7,13,0) 70%, rgba(5,7,13,0.55))" }} />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 50% 60% at 50% 42%, rgba(5,7,13,0.32), transparent 70%), linear-gradient(180deg, rgba(5,7,13,0.3), rgba(5,7,13,0) 30%, rgba(5,7,13,0) 70%, rgba(5,7,13,0.55))" }} />
     </div>
   );
 };

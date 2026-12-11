@@ -22,7 +22,7 @@ export default function Music() {
   const oneSongId = ytId(ONE_SONG.url);
   return (
     <PageFrame testId="music-page" backdrop={<WaterfallWorld />}>
-      <PageOpening icon="dragonfly" label="Music" title="Music" script="songs for the inner compass">
+      <PageOpening icon="dragonfly" label="Music" title="Music" script="songs for the inner compass" pool>
         Peaceful, fiery, introspective, healing, expansive: honest songs from guitar, voice and a long road home to himself.
       </PageOpening>
 

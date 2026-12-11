@@ -23,6 +23,18 @@ export const at = (key, x, y, w, h) => {
   return s;
 };
 
+// Where each layer's living things are (canvas px rows): DiegoWorld hides
+// a group entirely (not drawn, not composited) while its band is off screen.
+export const LIVING_BAND = {
+  sky: [180, 1220],
+  mountains: [1300, 1700],
+  lake: [1504, 1860],
+  shore: [1600, 2120],
+  clearing: [1960, 2460],
+  trunk: [2220, 2620],
+  foreground: [2249, 2878],
+};
+
 // ---------------------------------------------------------------- pieces
 const Twinkle = ({ layer, x, y, size = 1.6, delay = 0, dur = 5, color = "255,246,228" }) => (
   <span
@@ -113,8 +125,8 @@ export function LivingFor({ layerKey, refs, load }) {
         <div className="lw-group absolute inset-0" data-living="sky">
           {/* the North Star's own soft halo, breathing (static gradient, opacity only) */}
           <span className="lw-star-halo absolute" style={{ ...at("sky", 961, 868), width: "14em", height: "14em", marginLeft: "-7em", marginTop: "-7em" }} />
-          {WORLD.stars.slice(0, 14).map((s, i) => (
-            <Twinkle key={i} layer="sky" x={s.x} y={s.y} size={i % 3 === 0 ? 2.4 : 1.7} delay={-(i * 1.37) % 6} dur={4 + ((i * 0.83) % 3.5)} />
+          {WORLD.stars.filter((_, i) => i % 2 === 0).map((s, i) => (
+            <Twinkle key={i} layer="sky" x={s.x} y={s.y} size={i % 3 === 0 ? 2.4 : 1.8} delay={-(i * 1.37) % 6} dur={4 + ((i * 0.83) % 3.5)} />
           ))}
           {/* an occasional shooting star across the high sky */}
           <span className="lw-shooting absolute" style={at("sky", 1180, 260)} />
@@ -140,7 +152,6 @@ export function LivingFor({ layerKey, refs, load }) {
           <span className="lw-falls-mist lw-falls-mist-2 absolute" style={{ ...at("mountains", 452, 1556), width: "12em", height: "5em", marginLeft: "-6em", marginTop: "-3.5em" }} />
           {/* mist between the mountains and the lake, uneven */}
           <Mist layer="mountains" x={1020} y={1440} w={900} src="/diego-mist-a.webp" dur={70} op={0.5} />
-          <Mist layer="mountains" x={-80} y={1470} w={760} src="/diego-mist-b.webp" dur={88} delay={-30} op={0.38} reverse />
         </div>
       );
     }
@@ -151,7 +162,7 @@ export function LivingFor({ layerKey, refs, load }) {
           {/* the reflections' shimmer (same strength as the reveal's: a 0.001-uv sine) */}
           <canvas ref={(el) => (refs.current.lake = el)} className="absolute" style={at("lake", 0, w.y, W1920, 330)} aria-hidden />
           {/* the star's gold path glinting softly */}
-          {[1560, 1610, 1650, 1700, 1745, 1790].map((y, i) => (
+          {[1580, 1660, 1750].map((y, i) => (
             <Twinkle key={y} layer="lake" x={950 + ((i * 37) % 30)} y={y} size={1.3} delay={-i * 0.9} dur={3.2 + (i % 3)} color="255,226,160" />
           ))}
         </div>
@@ -187,7 +198,6 @@ export function LivingFor({ layerKey, refs, load }) {
           {/* sparkles at the little cascades */}
           {[
             [985, 2060],
-            [1012, 2104],
             [958, 2150],
             [902, 2218],
           ].map(([x, y], i) => (

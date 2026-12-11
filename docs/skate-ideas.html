@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Diego Yirath: skateboarding ideas (for Trevor)</title>
+<link href="https://fonts.googleapis.com/css2?family=Bellefair&family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Jost:wght@400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f3d28b;--white:#f6efe3;--night:#05070d;--indigo:#0b1026;--violet:#8a6ad8;--teal:#5fd1c8;--rose:#d9a0b8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,rgba(138,106,216,.22),transparent 60%),linear-gradient(#0b1026,#05070d);color:var(--white);font:500 18px/1.55 'Cormorant Garamond',Georgia,serif;padding:56px 24px 80px}
+h1{font:400 44px/1.1 Bellefair,serif;text-align:center;margin:0}.script{font-family:'Pinyon Script',cursive;color:var(--gold);font-size:30px;text-align:center;margin:6px 0 10px}
+.lede{max-width:720px;margin:0 auto 40px;text-align:center;color:rgba(246,239,227,.8)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:22px;max-width:1180px;margin:0 auto}
+.card{border:1px solid rgba(246,239,227,.12);background:rgba(8,11,28,.6);border-radius:22px;padding:22px}
+.n{font:500 11px Jost,sans-serif;letter-spacing:.3em;color:var(--gold)}h2{font:400 26px Bellefair,serif;margin:6px 0 4px}
+.where{font:400 12px Jost,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(246,239,227,.55)}
+.mock{height:190px;border-radius:14px;margin:14px 0;background:#0b1026;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+p{margin:.4em 0;color:rgba(246,239,227,.82)}.cost{font:400 13px Jost,sans-serif;color:var(--teal)}
+/* 1 progress deck */
+.bar{position:absolute;left:8%;right:8%;bottom:40px;height:3px;background:rgba(246,239,227,.15)}.fill{position:absolute;left:0;top:0;bottom:0;width:58%;background:linear-gradient(90deg,var(--teal),var(--violet),var(--gold))}
+.deck{position:absolute;left:58%;bottom:-6px;transform:translateX(-50%);animation:roll 3s ease-in-out infinite alternate}@keyframes roll{from{left:20%}to{left:80%}}
+.wheel{transform-box:fill-box;transform-origin:center;animation:spin .5s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+/* 3 ollie */
+.pill{font:500 14px Jost,sans-serif;letter-spacing:.12em;color:var(--gold);border:1px solid rgba(243,210,139,.6);border-radius:999px;padding:12px 26px;animation:ollie 2.4s ease-in-out infinite}
+@keyframes ollie{0%,55%,100%{transform:none}63%{transform:translateY(-14px) rotate(-6deg)}72%{transform:translateY(-18px) rotate(4deg)}82%{transform:translateY(0) rotate(0)}86%{transform:translateY(2px) scaleY(.96)}}
+/* 6 kickflip */
+.kf{animation:kick 3s ease-in-out infinite;transform-origin:center}@keyframes kick{0%,50%,100%{transform:none}70%{transform:translateY(-26px) rotateX(360deg)}}
+</style></head><body>
+<h1>Skateboarding, for Diego</h1>
+<p class="script">ideas first, nothing built yet</p>
+<p class="lede">Diego skates, but the painted world stays a night forest (the brief keeps skateboarding out of it). These are small, playful places it could live on the rest of the site. Pick the ones that feel like him and I'll build them.</p>
+<div class="grid">
+
+<div class="card"><span class="n">IDEA 1</span><h2>The deck rides the scroll line</h2><span class="where">Home world · bottom progress line</span>
+<div class="mock"><div class="bar"><div class="fill"></div><svg class="deck" width="58" height="22" viewBox="0 0 58 22"><path d="M3 8 Q1 4 6 4 L52 4 Q57 4 55 8 Q54 11 50 11 L8 11 Q4 11 3 8Z" fill="#f3d28b"/><circle class="wheel" cx="15" cy="16" r="4" fill="none" stroke="#f6efe3" stroke-width="1.5" stroke-dasharray="3 2"/><circle class="wheel" cx="43" cy="16" r="4" fill="none" stroke="#f6efe3" stroke-width="1.5" stroke-dasharray="3 2"/></svg></div></div>
+<p>The glowing bead on the world's progress line becomes a tiny gold deck, wheels turning as you descend. Quiet, and only there if you look.</p><p class="cost">Small: one SVG, transform only.</p></div>
+
+<div class="card"><span class="n">IDEA 2</span><h2>Sticker-edge photo frames</h2><span class="where">EPK press photos · About chapters</span>
+<div class="mock"><svg width="250" height="170" viewBox="0 0 250 170"><g transform="rotate(-4 125 85)"><rect x="40" y="18" width="170" height="130" rx="10" fill="#f6efe3"/><rect x="50" y="28" width="150" height="110" rx="5" fill="#2b2f5a"/><path d="M60 128 L100 80 L130 110 L150 92 L190 128Z" fill="#8a6ad8" opacity=".8"/><circle cx="170" cy="55" r="9" fill="#f3d28b"/></g><g transform="translate(196 22) rotate(14)"><circle r="17" fill="#0b1026" stroke="#f3d28b" stroke-width="2"/><path d="M0-12 L2-2 L12 0 L2 2 L0 12 L-2 2 L-12 0 L-2-2Z" fill="#f3d28b"/></g></svg></div>
+<p>A few photos sit like stickers slapped on a deck: white die-cut edge, a slight tilt, a North Star sticker on the corner. Only on the press and story photos, not the painted world.</p><p class="cost">Small: CSS frame + one sticker image.</p></div>
+
+<div class="card"><span class="n">IDEA 3</span><h2>Ollie on hover</h2><span class="where">Buttons site-wide (computers)</span>
+<div class="mock"><span class="pill">JOIN THE FAMS</span></div>
+<p>Hover a pill button and it pops up like an ollie: a small hop, a tilt, a soft landing. Replaces the current gentle "magnet" lean on buttons. Off for reduced motion.</p><p class="cost">Small: CSS transform keyframes.</p></div>
+
+<div class="card"><span class="n">IDEA 4</span><h2>A skate clip strip</h2><span class="where">Community or Music</span>
+<div class="mock"><svg width="290" height="120" viewBox="0 0 290 120"><g fill="#1a2046" stroke="rgba(246,239,227,.25)"><rect x="5" y="15" width="64" height="90" rx="8"/><rect x="77" y="15" width="64" height="90" rx="8"/><rect x="149" y="15" width="64" height="90" rx="8"/><rect x="221" y="15" width="64" height="90" rx="8"/></g><g fill="#f3d28b"><path d="M30 52 L46 60 L30 68Z"/><path d="M102 52 L118 60 L102 68Z"/><path d="M174 52 L190 60 L174 68Z"/><path d="M246 52 L262 60 L246 68Z"/></g></svg></div>
+<p>A row of short vertical clips of Diego skating around Fort Worth (muted, tap to play), like the live-video strip on Soleil's EPK. Needs footage from Diego: four to six clips under 20 seconds.</p><p class="cost">Medium: needs his clips.</p></div>
+
+<div class="card"><span class="n">IDEA 5</span><h2>A North Star deck (future merch)</h2><span class="where">Community · later a shop</span>
+<div class="mock"><svg width="300" height="110" viewBox="0 0 300 110"><path d="M30 55 Q30 22 62 22 L238 22 Q270 22 270 55 Q270 88 238 88 L62 88 Q30 88 30 55Z" fill="#0b1026" stroke="#f3d28b" stroke-width="2"/><g transform="translate(150 55)" fill="none" stroke="#f3d28b" stroke-width="1.4"><circle r="26"/><path d="M0-30 L4-4 L30 0 L4 4 L0 30 L-4 4 L-30 0 L-4-4Z" fill="#f3d28b" stroke="none"/></g><path d="M60 40 C80 30 90 70 112 60" stroke="#8a6ad8" fill="none" stroke-width="2"/><path d="M240 70 C220 80 210 40 188 50" stroke="#5fd1c8" fill="none" stroke-width="2"/></svg></div>
+<p>His mark and aurora linework on a deck, shown as a "coming soon" card for the FAMS first. Becomes real merch whenever he's ready.</p><p class="cost">Design only for now.</p></div>
+
+<div class="card"><span class="n">IDEA 6</span><h2>A tiny kickflip in the footer</h2><span class="where">Footer, under the copyright</span>
+<div class="mock" style="perspective:400px"><svg class="kf" width="80" height="30" viewBox="0 0 80 30"><path d="M4 10 Q2 5 8 5 L72 5 Q78 5 76 10 Q75 14 70 14 L10 14 Q5 14 4 10Z" fill="none" stroke="#f3d28b" stroke-width="1.5"/><circle cx="20" cy="21" r="4" fill="none" stroke="#f6efe3" stroke-width="1.3"/><circle cx="60" cy="21" r="4" fill="none" stroke="#f6efe3" stroke-width="1.3"/></svg></div>
+<p>A hand-drawn deck in gold line, matching the menu icons, that kickflips once when you hover it. A wink for people who scroll all the way down.</p><p class="cost">Small: one SVG.</p></div>
+</div>
+</body></html>
