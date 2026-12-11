@@ -80,12 +80,19 @@ which replace the brief's original phone section (cover-fit 16:9 plus a pull-bac
    - The layers overscan 1.6% so parallax and tilt never show an edge.
 6. **Descent.** Scroll takes the camera down: sky → mountains and waterfall → lake →
    shore → clearing → trunk → forest floor.
+   - The jaguar is drawn at 0.66 of its painted size, feet on the same rock (site.js).
    - The jaguar emerges over camera 470→620 (it crossfades from a pre-darkened copy and
      slides out).
    - The descent is 300svh. There is no snap.
 7. **Story.** The About chapters scroll in over the forest floor (100svh each), with
    proximity snap only here. They end on the invitation: Join the FAMS, the Artful
    Mastermind and the Music page.
+
+**Colour.** Every painted file is muted by one grade, `GRADE` in
+`tools/build_web_assets.py`: 0.55 saturation, a touch warmer, gain 0.96. It is baked
+into the layers, jaguar, glow tints and both landing frames, never a CSS filter. The
+grade is linear per pixel, so graded layers still stack to the graded landing frame
+and the swap stays seamless. To change it, edit `GRADE` and re-run the script.
 
 ## 3. The camera
 

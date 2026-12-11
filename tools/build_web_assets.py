@@ -18,6 +18,11 @@ What it does, and why (see SCROLL_WORLD_PLAYBOOK.md):
   because a CSS brightness filter animated over the world costs every frame.
 - Mushroom glows are pre-rendered (soft + bright) from the masks, to be
   breathed by crossfading opacity, never by animating a filter.
+- The painted world is muted (GRADE): about half its saturation, a touch
+  warmer and darker, so it sits closer to the real forest of the portal. It
+  is baked into every painted file (layers, jaguar, landing frames, glow
+  tints), never a CSS filter, and the landing frames get the same grade as
+  the layers so the swap still matches pixel for pixel.
 - The phone transition is re-encoded with bt709 tags and a keyframe every
   second: untagged video renders brighter on iOS (a flash against its
   poster), and the recovery path seeks to the frozen moment.
@@ -48,6 +53,25 @@ def run(cmd):
     print("$", " ".join(cmd))
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+# the world's colour grade (see the header): saturation, warm tint, gain
+GRADE = (0.55, (1.02, 1.0, 0.94), 0.96)
+
+def grade_arr(a):
+    s, tint, gain = GRADE
+    a = np.asarray(a, np.float32)
+    rgb = a[..., :3]
+    L = (rgb * np.array([0.2126, 0.7152, 0.0722], np.float32)).sum(-1, keepdims=True)
+    rgb = (L + s * (rgb - L)) * np.array(tint, np.float32) * gain
+    o = a.copy()
+    o[..., :3] = rgb
+    return o.clip(0, 255).astype(np.uint8)
+
+def grade(img):
+    return Image.fromarray(grade_arr(np.array(img)), img.mode)
+
+def grade_color(c):
+    return tuple(int(v) for v in grade_arr(np.array([[c]], np.float32))[0, 0])
+
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
 
 # ---------------------------------------------------------------- videos
@@ -74,7 +98,7 @@ def videos():
 # ---------------------------------------------------------------- portal + landing
 def stills():
     Image.open(P("portal", "diego-portal-cutout.png")).save(out("diego-portal-cutout.webp"), quality=92, method=6)
-    land = Image.open(P("world", "diego-world-landing-frame.jpg")).convert("RGB")
+    land = grade(Image.open(P("world", "diego-world-landing-frame.jpg")).convert("RGB"))
     land.save(out("diego-landing.jpg"), quality=90, optimize=True, progressive=True)
     # link previews: the landing painting, 1200x630, centered on the star
     w, h = land.size
@@ -100,8 +124,7 @@ def mobile():
     Image.open(m("portal", "portal-mobile-background-still.png")).convert("RGB").save(out("diego-portal-poster-mobile.webp"), quality=86)
     Image.open(m("video", "transition-mobile-first-frame.png")).convert("RGB").save(out("diego-transition-mobile-first.webp"), quality=86)
     Image.open(m("video", "transition-mobile-last-frame.png")).convert("RGB").save(out("diego-transition-mobile-last.webp"), quality=86)
-    # the reveal paints this (= the layer stack at the phone landing camera)
-    Image.open(m("world", "diego-world-landing-frame-mobile.jpg")).convert("RGB").save(out("diego-landing-mobile.jpg"), quality=90, optimize=True, progressive=True)
+    mobile_landing()
     # Diego: the desktop cutout's alpha content, cropped to its box and placed
     # at left 193, top 660, 829x1260 on the 1080x1920 stage (feet run off the
     # bottom), so the portal <img>, the GL dissolve and the stardust all work
@@ -112,6 +135,12 @@ def mobile():
     stage = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     stage.paste(d, (193, 660), d)
     stage.save(out("diego-portal-cutout-mobile.webp"), quality=90, method=6)
+
+# the reveal paints this (= the layer stack at the phone landing camera),
+# graded like the layers
+def mobile_landing():
+    im = grade(Image.open(P("mobile", "world", "diego-world-landing-frame-mobile.jpg")).convert("RGB"))
+    im.save(out("diego-landing-mobile.jpg"), quality=90, optimize=True, progressive=True)
 
 # a glow must reach zero inside its box, or its edge shows as a hard line
 # (on phones the lake mushrooms' box edge sits on screen)
@@ -141,7 +170,7 @@ def save_layer(img, name, quality=80):
 def world():
     meta = {"canvas": {"width": CANVAS_W, "height": CANVAS_H}, "layers": [], "sprites": {}, "glows": [], "water": {}}
     for f, key, depth in LAYERS:
-        im = Image.open(P("world", "layers-png", f + ".png")).convert("RGBA")
+        im = grade(Image.open(P("world", "layers-png", f + ".png")).convert("RGBA"))
         a = np.array(im.getchannel("A"))
         y0, y1 = bbox_rows(a)
         if key == "sky":
@@ -151,7 +180,7 @@ def world():
         print(key, y0, y1)
 
     # the jaguar: cropped tight, plus its pre-darkened copy (brightness 0.3)
-    jag = Image.open(P("world", "layers-png", "05_jaguar.png")).convert("RGBA")
+    jag = grade(Image.open(P("world", "layers-png", "05_jaguar.png")).convert("RGBA"))
     a = np.array(jag.getchannel("A"))
     ys, xs = np.where(a > 2)
     x0, x1, y0, y1 = xs.min() - 2, xs.max() + 3, ys.min() - 2, ys.max() + 3
@@ -175,7 +204,7 @@ def world():
         g = np.clip(g, 0, 1) * edge_feather(g.shape)
         for tag, k in zip(("soft", "bright"), gain):
             rgba = np.zeros(crop.shape + (4,), np.uint8)
-            rgba[..., 0], rgba[..., 1], rgba[..., 2] = color
+            rgba[..., 0], rgba[..., 1], rgba[..., 2] = grade_color(color)
             rgba[..., 3] = np.clip(g * 255 * k, 0, 255).astype(np.uint8)
             Image.fromarray(rgba).save(out(f"diego-glow-{name}-{tag}.webp"), quality=88, method=6)
         meta["glows"].append({"name": name, "layer": layer, "x": int(bx0), "y": int(by0), "w": int(bx1 - bx0), "h": int(by1 - by0)})

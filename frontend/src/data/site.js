@@ -130,7 +130,13 @@ export const WORLD = {
   // (checked against the layer masters: 1.1/255 mean difference). Bottom 865
   // (the dark floor, no gaps).
   phone: { star: [0.5, 0.2435], windowW: 780, left: 123, landing: 125, bottom: 865 },
-  jaguar: { ...worldLayers.sprites.jaguar, src: "/diego-world-jaguar.webp", dark: "/diego-world-jaguar-dark.webp", from: 470, to: 620, slide: 14 },
+  // the jaguar, smaller than painted (0.66), standing on the same spot: its
+  // feet stay on the rock line and it stays centred where it was painted
+  jaguar: (() => {
+    const s = worldLayers.sprites.jaguar, k = 0.66;
+    const w = Math.round(s.w * k), h = Math.round(s.h * k);
+    return { ...s, x: s.x + Math.round((s.w - w) / 2), y: s.y + s.h - h, w, h, src: "/diego-world-jaguar.webp", dark: "/diego-world-jaguar-dark.webp", from: 470, to: 620, slide: 10 };
+  })(),
   glows: worldLayers.glows,
   water: worldLayers.water,
   stars: worldLayers.stars,
