@@ -46,7 +46,7 @@ In Cloudflare, go to Workers & Pages → Create → Import a repository, and use
 - **Deploy command:** `npx wrangler deploy`
 - **Root directory:** `/` (the repo root, where `wrangler.jsonc` lives)
 
-Pushes to `main` deploy to production. Other branches get preview URLs.
+Pushes to `main` deploy to production (Cloudflare project `diego-yirath-website`, production branch `main`). Other branches get preview URLs.
 `wrangler.jsonc` serves `frontend/build` with a single-page-app fallback, so `/about`,
 `/epk` and the other routes work when the page is refreshed.
 
