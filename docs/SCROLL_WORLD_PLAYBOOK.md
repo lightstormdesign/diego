@@ -43,7 +43,7 @@ one records what is specific to Diego's world.
    most 6s to arrive. Meanwhile the reveal's last frame holds, because it is the same
    picture.
 4. **Pull-back (portrait only, 0.8–2.4s after the swap).** The 16:9 stage eases out to the
-   full-width world.
+   portrait world (nearly full width, see §3).
 5. **Drift.** Hold 1.0s, then the camera rises 3.6s (cosine) to the star.
    - The hero fades in during the drift. It has the mark, summary, script quote, intro, a
      glowing "Follow the North Star" (top right) and "Scroll to explore".
@@ -64,9 +64,10 @@ one records what is specific to Diego's world.
   the hero at 180 and the bottom at 950.
 - Depths: sky .45, clouds .55, mountains .75, lake .9, shore and jaguar 1.0, clearing
   1.15, trunk 1.3, foreground 1.5, frame 1.7.
-- Portrait (full-width world, `k = W/1024`): the bottom is
-  `min(950, max(330, canvasH − 0.8 × unitsTall))`, so short phones never scroll past the
-  painting.
+- Portrait: the masters are painted to about 1300 units below the hero camera and are
+  near-black beneath. So the world is scaled with `k = max(W/1024, H/1300)`, but no more
+  than a 20% side crop, centred on the star. Full width would end in a dead black band
+  on tall phones. The descent's bottom is `min(950, max(330, canvasH − 0.8 × unitsTall))`.
 - The jaguar follows the descent's progress rather than the camera, so a compressed
   portrait camera can't show it at the landing.
 

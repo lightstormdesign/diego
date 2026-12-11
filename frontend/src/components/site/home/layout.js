@@ -7,13 +7,15 @@
 //   portrait phone it fills the height and is cropped to the star's column.
 // - The world: on landscape screens, exactly the intro stage (so the
 //   layered world at the landing camera IS the reveal's last frame). On
-//   portrait screens, full width (the whole portrait world: waterfall, lake
-//   and jaguar all fit), reached by one eased pull-back from the stage.
+//   portrait screens, (nearly) full width (waterfall, lake and jaguar all
+//   fit), reached by one eased pull-back from the stage.
 import { WORLD } from "@/data/site";
 
 export const STAR = WORLD.star;
 export const UNITS = WORLD.base; // 1024
 const ASPECT = 16 / 9;
+const PAINTED = 1300; // units of painting below the hero camera (portrait)
+const PORTRAIT_CROP = 0.2;
 
 export function computeLayout(W, H) {
   const portrait = W / H < 1;
@@ -35,12 +37,25 @@ export function computeLayout(W, H) {
   }
   const kStage = stageW / UNITS; // px per unit on the stage
   // the world's own framing
-  const world = portrait
-    ? { k: W / UNITS, left: 0, top: 0, width: W } // screen top = camera
-    : { k: kStage, left: stageL, top: stageT, width: stageW };
-  // portrait pull-back: the transform that puts the full-width world exactly
-  // over the stage (applied at the swap, eased away to identity)
-  const pull = portrait ? { x: stageL, y: stageT, s: kStage / world.k } : { x: 0, y: 0, s: 1 };
+  // Portrait: screen top = camera. The masters are painted down to about
+  // PAINTED units below the hero camera and filled near-black beneath (the
+  // floor the chapters land on), so a full-width world on a tall phone
+  // would end in a dead band. Scale up until the painted span fills the
+  // height, centred on the star, cropping at most PORTRAIT_CROP of the width
+  // (the waterfall stays in).
+  let world;
+  if (portrait) {
+    const k = Math.min(Math.max(W / UNITS, H / PAINTED), W / (UNITS * (1 - PORTRAIT_CROP)));
+    const width = UNITS * k;
+    const left = Math.min(0, Math.max(W - width, W / 2 - STAR[0] * width));
+    world = { k, left, top: 0, width };
+  } else {
+    world = { k: kStage, left: stageL, top: stageT, width: stageW };
+  }
+  // portrait pull-back: the transform (origin top-left) that puts the world
+  // exactly over the stage, applied at the swap and eased away to identity
+  const ps = kStage / world.k;
+  const pull = portrait ? { x: stageL - ps * world.left, y: stageT - ps * world.top, s: ps } : { x: 0, y: 0, s: 1 };
   // the screen's window onto the stage, in stage uv (for the WebGL canvas)
   const win = { u0: [-stageL / stageW, -stageT / stageH], us: [W / stageW, H / stageH] };
   return { W, H, portrait, stageW, stageH, stageL, stageT, kStage, world, pull, win };
