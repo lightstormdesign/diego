@@ -161,9 +161,13 @@ def edge_feather(shape, f=0.22):
     return np.outer(fy, fx).astype(np.float32)
 
 # ---------------------------------------------------------------- world layers
-LAYERS = [("00_sky", "sky", 0.45), ("01_clouds", "clouds", 0.55), ("02_mountains", "mountains", 0.75), ("03_lake", "lake", 0.9),
-          ("04_shore", "shore", 1.0), ("06_clearing", "clearing", 1.15), ("07_trunk", "trunk", 1.3),
-          ("08_foreground", "foreground", 1.5), ("09_frame", "frame", 1.7)]
+# depths: the mountains, lake, shore and clearing move as one plane (1.0).
+# They were 0.75 / 0.9 / 1.0 / 1.15, but the masters are cut-outs with no
+# paint behind them, so things painted across two layers (the waterfall and
+# its reflection, the stream, the Om stone) tore apart as the camera moved.
+LAYERS = [("00_sky", "sky", 0.45), ("01_clouds", "clouds", 0.55), ("02_mountains", "mountains", 1.0), ("03_lake", "lake", 1.0),
+          ("04_shore", "shore", 1.0), ("06_clearing", "clearing", 1.0), ("07_trunk", "trunk", 1.12),
+          ("08_foreground", "foreground", 1.3), ("09_frame", "frame", 1.45)]
 CANVAS_W, CANVAS_H = 1920, 4230
 PHONE_W = 1080
 
@@ -176,10 +180,35 @@ def save_layer(img, name, quality=80):
     s = PHONE_W / img.width
     img.resize((PHONE_W, max(1, round(img.height * s))), Image.LANCZOS).save(out(f"diego-world-{name}-m.webp"), quality=quality - 2, method=6)
 
+# the Om is painted twice in the masters: on the clearing's stone and again,
+# a little higher, on the shore layer behind it, whose top peeked out over
+# the stone as a second, broken Om. Paint the shore's copy out (inpaint
+# its strokes: browner than the blue rock, inside an ellipse round it).
+def remove_shore_om(im):
+    a = np.array(im)
+    x0, y0, x1, y1 = 1240, 1920, 1390, 2060
+    reg = np.ascontiguousarray(a[y0:y1, x0:x1, :3])
+    f = reg.astype(np.float32)
+    d = (f[..., 0] + f[..., 1]) / 2 - f[..., 2]
+    dd = d - cv2.GaussianBlur(d, (0, 0), 12)
+    ell = np.zeros(d.shape, np.uint8)
+    cv2.ellipse(ell, (77, 68), (52, 50), 0, 0, 360, 1, -1)
+    m = ((dd > 2.5) & (ell > 0)).astype(np.uint8) * 255
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    m = cv2.dilate(m, np.ones((7, 7), np.uint8))
+    fixed = cv2.inpaint(reg, m, 7, cv2.INPAINT_TELEA).astype(np.float32)
+    noise = np.random.default_rng(1).normal(0, 4, fixed.shape[:2])[..., None]  # the paint's grain
+    mm = cv2.GaussianBlur(m.astype(np.float32) / 255, (0, 0), 2)[..., None]
+    a[y0:y1, x0:x1, :3] = np.clip(fixed + noise * mm, 0, 255).astype(np.uint8)
+    return Image.fromarray(a, im.mode)
+
 def world():
     meta = {"canvas": {"width": CANVAS_W, "height": CANVAS_H}, "layers": [], "sprites": {}, "glows": [], "water": {}}
     for f, key, depth in LAYERS:
-        im = grade(Image.open(P("world", "layers-png", f + ".png")).convert("RGBA"))
+        im = Image.open(P("world", "layers-png", f + ".png")).convert("RGBA")
+        if key == "shore":
+            im = remove_shore_om(im)
+        im = grade(im)
         a = np.array(im.getchannel("A"))
         y0, y1 = bbox_rows(a)
         if key == "sky":
@@ -227,6 +256,11 @@ def world():
     # water masks for the living water (white = water), cropped, with their place
     for key, layer in (("waterfall", "mountains"), ("stream", "clearing"), ("lake", "lake")):
         m = np.array(Image.open(P("world", "masks", f"{key}-mask.png")))
+        if key == "stream":
+            # the mask takes in the Om stone's carved holes (pale like water):
+            # keep the stream's glints out of them
+            m = m.copy()
+            m[1950:2120, 1230:1400] = 0
         ys, xs = np.where(m > 2)
         bx0, bx1, by0, by1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         crop = m[by0:by1, bx0:bx1]

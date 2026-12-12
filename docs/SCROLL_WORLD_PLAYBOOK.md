@@ -104,8 +104,14 @@ and the swap stays seamless. To change it, edit `GRADE` and re-run the script.
 
 - The layer offset is `C0 + (cam − C0) × depth`, where `C0 = 415.25` (the landing), and
   the bottom at 950. The hero uses the landing camera (no separate hero camera).
-- Depths: sky .45, clouds .55, mountains .75, lake .9, shore and jaguar 1.0, clearing
-  1.15, trunk 1.3, foreground 1.5, frame 1.7.
+- Depths: sky .45, clouds .55; mountains, lake, shore (with the jaguar) and clearing
+  all 1.0, moving as one plane; trunk 1.12, foreground 1.3, frame 1.45. The ground was
+  split into four depths, but the masters are cut-outs with no paint behind them, so the
+  waterfall and its reflection, the stream and the Om stone tore apart on the way down.
+- Master fixes in the build script: the Om was painted twice (shore and clearing); the
+  shore's copy is inpainted out. The stream's water mask took in the Om's carved holes;
+  they're cut out of it. The stream shows glints only (re-drawing its own pixels in
+  shifted bands looked blocky), and the lake's purple mushrooms have no glow.
 - **Phones:** the stage shows a 780-unit-wide window of the canvas from x 123, so
   `k = stageWidth / 780`. The window is 1387 units tall. The landing camera is 125: there,
   every layer lines up into `diego-world-landing-frame-mobile.jpg`, with a mean difference

@@ -170,10 +170,10 @@ export function LivingFor({ layerKey, refs, load }) {
     }
     case "shore": {
       const j = WORLD.jaguar;
-      const g = WORLD.glows.find((x) => x.name === "lakeshrooms");
       return (
         <div className="lw-group absolute inset-0" data-living="shore">
-          <Glow g={g} delay={GLOW_PHASE.lakeshrooms[0]} dur={GLOW_PHASE.lakeshrooms[1]} />
+          {/* (no glow on the lake's purple mushrooms: a radial glow there read
+              as a flat lilac patch over the ferns) */}
           {/* the jaguar steps out of the shadows (driven per frame: opacity,
               the dark copy under the bright one, a short slide) */}
           <span ref={(el) => (refs.current.jaguar = el)} className="absolute" style={{ ...at("shore", j.x, j.y, j.w, j.h), opacity: 0, willChange: "transform, opacity" }}>
@@ -370,26 +370,19 @@ export class WaterFX {
         c.drawImage(lakeImg, 0, sy, iw, band * k, dx * s, yy * s, W1920 * s, band * s);
       }
     }
-    // ---- stream: a flowing shimmer of its own pixels, glints riding down it
-    const clrImg = this.layerImgs.clearing;
-    const st = WORLD.water.stream;
-    if (r.stream && this.visible.stream && clrImg && clrImg.complete && clrImg.naturalWidth && this.masks.stream) {
+    // ---- stream: glints riding down it (only: re-drawing its own pixels in
+    // shifted bands sliced the painting into blocks, and half the stream is
+    // painted on the shore layer, which the clearing's pixels don't hold)
+    if (r.stream && this.visible.stream && this.masks.stream) {
       const c = r.stream.getContext("2d");
-      const L = WORLD.layers.find((x) => x.key === "clearing");
-      const k = clrImg.naturalWidth / W1920;
       const cw = r.stream.width;
       const ch = r.stream.height;
       c.globalCompositeOperation = "source-over";
       c.clearRect(0, 0, cw, ch);
-      const band = 3;
-      for (let yy = 0; yy < st.h; yy += band) {
-        const dx = 1.6 * Math.sin(yy * 0.09 - T * 2.4) + 0.8 * Math.sin(yy * 0.23 - T * 3.1);
-        c.drawImage(clrImg, st.x * k, (st.y - L.y + yy) * k, st.w * k, band * k, dx * s, yy * s, st.w * s, band * s);
-      }
       // glints flowing downstream (the texture scrolls, wrapping)
       const gh = this.glints.height;
       const off = ((T * 18 * s) % gh + gh) % gh;
-      c.globalAlpha = 0.5;
+      c.globalAlpha = 0.35;
       c.drawImage(this.glints, 0, off - gh);
       c.drawImage(this.glints, 0, off);
       c.globalAlpha = 1;

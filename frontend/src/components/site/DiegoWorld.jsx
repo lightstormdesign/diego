@@ -796,7 +796,7 @@ export const DiegoWorld = () => {
         if (!el) continue;
         const off = layerOffset(cam, Ly.depth, C0);
         const y = (Ly.y / WORLD.scale - off) * k;
-        const dn = (Ly.depth - 0.45) / (1.7 - 0.45);
+        const dn = (Ly.depth - 0.45) / (1.45 - 0.45);
         const x = REDUCE ? 0 : -S.tiltX * TILT_X * L.W * dn * ov;
         const yy = REDUCE ? 0 : -S.tiltY * TILT_Y * L.H * dn * ov;
         el.style.transform = `translate3d(${x.toFixed(2)}px,${(y + yy).toFixed(2)}px,0)`;
@@ -821,7 +821,7 @@ export const DiegoWorld = () => {
       }
       // the flight's fireflies hand over to the world's (in with the world's
       // fade), riding with the clearing as the camera drifts
-      setFlies(1 - seg(ws, 1.0, 3.5), (C0 - layerOffset(cam, 1.15, C0)) * k);
+      setFlies(1 - seg(ws, 1.0, 3.5), (C0 - layerOffset(cam, 1.0, C0)) * k);
       // the clouds drift sideways, slowly (solid, no fade)
       const clouds = layerImgRefs.current.clouds;
       if (clouds && !REDUCE) clouds.style.transform = `translate3d(${(Math.sin(T * 0.07) * 0.012 * L.world.width).toFixed(2)}px,0,0)`;
