@@ -161,13 +161,14 @@ def edge_feather(shape, f=0.22):
     return np.outer(fy, fx).astype(np.float32)
 
 # ---------------------------------------------------------------- world layers
-# depths: the mountains, lake, shore and clearing move as one plane (1.0).
-# They were 0.75 / 0.9 / 1.0 / 1.15, but the masters are cut-outs with no
-# paint behind them, so things painted across two layers (the waterfall and
-# its reflection, the stream, the Om stone) tore apart as the camera moved.
-LAYERS = [("00_sky", "sky", 0.45), ("01_clouds", "clouds", 0.55), ("02_mountains", "mountains", 1.0), ("03_lake", "lake", 1.0),
-          ("04_shore", "shore", 1.0), ("06_clearing", "clearing", 1.0), ("07_trunk", "trunk", 1.12),
-          ("08_foreground", "foreground", 1.3), ("09_frame", "frame", 1.45)]
+# depths: two planes where the masters need them. The mountains and the
+# lake move together (0.8: the waterfall stays on its reflection); the
+# shore and the clearing together (1.0: the stream and the Om stone span
+# both), rising over the lake as the camera goes down. (Four depths tore
+# those apart: the masters are cut-outs with no paint behind them.)
+LAYERS = [("00_sky", "sky", 0.45), ("01_clouds", "clouds", 0.55), ("02_mountains", "mountains", 0.8), ("03_lake", "lake", 0.8),
+          ("04_shore", "shore", 1.0), ("06_clearing", "clearing", 1.0), ("07_trunk", "trunk", 1.15),
+          ("08_foreground", "foreground", 1.35), ("09_frame", "frame", 1.55)]
 CANVAS_W, CANVAS_H = 1920, 4230
 PHONE_W = 1080
 

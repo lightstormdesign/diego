@@ -796,7 +796,7 @@ export const DiegoWorld = () => {
         if (!el) continue;
         const off = layerOffset(cam, Ly.depth, C0);
         const y = (Ly.y / WORLD.scale - off) * k;
-        const dn = (Ly.depth - 0.45) / (1.45 - 0.45);
+        const dn = (Ly.depth - 0.45) / (1.55 - 0.45);
         const x = REDUCE ? 0 : -S.tiltX * TILT_X * L.W * dn * ov;
         const yy = REDUCE ? 0 : -S.tiltY * TILT_Y * L.H * dn * ov;
         el.style.transform = `translate3d(${x.toFixed(2)}px,${(y + yy).toFixed(2)}px,0)`;

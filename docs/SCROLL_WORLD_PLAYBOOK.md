@@ -104,10 +104,11 @@ and the swap stays seamless. To change it, edit `GRADE` and re-run the script.
 
 - The layer offset is `C0 + (cam − C0) × depth`, where `C0 = 415.25` (the landing), and
   the bottom at 950. The hero uses the landing camera (no separate hero camera).
-- Depths: sky .45, clouds .55; mountains, lake, shore (with the jaguar) and clearing
-  all 1.0, moving as one plane; trunk 1.12, foreground 1.3, frame 1.45. The ground was
-  split into four depths, but the masters are cut-outs with no paint behind them, so the
-  waterfall and its reflection, the stream and the Om stone tore apart on the way down.
+- Depths: sky .45, clouds .55; mountains and lake .8 together (the waterfall stays on
+  its reflection); shore (with the jaguar) and clearing 1.0 together (the stream and the
+  Om stone span both), so the ground rises over the lake on the way down; trunk 1.15,
+  foreground 1.35, frame 1.55. Don't split those pairs: the masters are cut-outs with no
+  paint behind them, and separate depths tore those things apart.
 - Master fixes in the build script: the Om was painted twice (shore and clearing); the
   shore's copy is inpainted out. The stream's water mask took in the Om's carved holes;
   they're cut out of it. The stream shows glints only (re-drawing its own pixels in
