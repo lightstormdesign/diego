@@ -86,32 +86,6 @@ const makeStars = () => {
   return out;
 };
 
-// The halo round the North Star, painted like the clouds: one painted curl
-// (cloud-3's spiral and its tail) repeated round the star, each laid along
-// the ring, chasing the next. One box, turned slowly as a whole (composited).
-const HALO_N = 5;
-const HALO_R = 196; // units from the star to each curl's middle
-const HALO_SCALE = 0.72; // of the curl as painted in the sky
-
-const StarHalo = ({ src, k }) => {
-  const w = V2.halo.w * HALO_SCALE * k;
-  const h = V2.halo.h * HALO_SCALE * k;
-  return (
-    <div className="m2-geo-part m2-geo-spin">
-      {Array.from({ length: HALO_N }, (_, i) => (
-        <img
-          key={i}
-          src={src}
-          alt=""
-          draggable={false}
-          className="m2-halo-curl"
-          style={{ width: w, height: h, transform: `translate(-50%, -50%) rotate(${(i * 360) / HALO_N}deg) translateY(${(-HALO_R * k).toFixed(1)}px)` }}
-        />
-      ))}
-    </div>
-  );
-};
-
 // the fireflies: low, over the stream and the plants (world units, depth 1)
 const FLIES = [
   [150, 1270, 12, -9, 0, 17], [300, 1420, -10, -10, -6, 21], [520, 1330, 12, -8, -11, 19], [760, 1460, -12, -7, -3, 23],
@@ -288,9 +262,6 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
             )}
           {i === firstCloud && (
             <div ref={(el) => (els.current.star = el)} className="m2-layer m2-star absolute" style={{ left: STAR.x * k, top: 0 }}>
-              <div className="m2-geo" style={{ width: 640 * k, height: 640 * k }}>
-                <StarHalo src={`/world-m2/halo-curl-${big ? 1080 : 750}.webp`} k={k} />
-              </div>
               <i className="m2-star-glow" style={{ width: 520 * k, height: 520 * k }} />
               <i className="m2-star-rays" style={{ width: 360 * k, height: 360 * k }} />
               <i className="m2-star-core" style={{ width: 46 * k, height: 46 * k }} />

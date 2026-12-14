@@ -180,7 +180,7 @@ def stage_key():
 # lines up as placed.
 STAR = (540.0, 364.0)
 C0 = STAR[1] - STAR_FRAC * STAGE_H  # -103.5
-HERO_UP = 1500.0  # the hero camera: this far above the landing
+HERO_UP = 600.0  # the hero camera: this far above the landing (the sky, the star, the mountain)
 S0 = WW / 1024.0  # the smallest scale that spans the width (1.0547)
 MARGIN = 24  # each side, for the phone's tilt
 
@@ -383,7 +383,6 @@ def stage_grade(layers):
 
 # ---------------------------------------------------------------- export
 WIDTHS = (1080, 750)
-HALO_CURL_SRC = (455, 64, 1032, 238)  # the curl in keyed-cloud-3 (source px)
 Z = [k for k, *_ in PLACE]  # paint order, back to front
 BOTTOM_DOWN = 320.0  # the last camera: this far below the landing
 # the hero mountain's peak: keyed-mountain's top pixel (512, 415) placed at S0
@@ -458,23 +457,35 @@ def stage_export(layers):
             sprites.append({"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d})
     for w in WIDTHS:
         print("  total at %d: %d KB" % (w, total[w] // 1024))
-    # the star's halo: one painted curl (cloud-3's spiral and its tail, graded
-    # with the sky), repeated round the star in code
-    c3 = dict((k_, im_) for k_, im_, *_ in layers)["cloud-3"]
-    sc3 = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)["cloud-3"]
-    box = tuple(round(v * sc3) for v in HALO_CURL_SRC)
-    curl = c3.crop(box)
-    for w in WIDTHS:
-        f = w / WW
-        curl.resize((round(curl.width * f), round(curl.height * f)), Image.LANCZOS).save(
-            os.path.join(PUB, f"halo-curl-{w}.webp"), quality=86, method=6, exact=False)
-    halo = {"w": curl.width, "h": curl.height}
-    print("  halo-curl     %5d x %-5d" % (curl.width, curl.height))
     # the reveal stills: the landing composite, sharp and soft, as the stage
     land = render(C0, layers).convert("RGB")
     land.save(os.path.join(PUB, "landing.jpg"), quality=84, optimize=True, progressive=True)
     land.resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9)).save(
         os.path.join(PUB, "landing-soft.jpg"), quality=78, optimize=True)
+    # the hero's rest: the world at the hero camera, blurred, with the code
+    # North Star's glow painted in, held over the world while the hero is read
+    # (Burnell's landing: blurred and dimmed under the emblem and the words)
+    cam = C0 - HERO_UP
+    # the palms as the page holds them above the landing (PhoneWorldV2.jsx):
+    # at the landing's height, slid out to the sides by 1 - easeIO(share of 900)
+    slide = 1 - (0.5 - 0.5 * np.cos(np.pi * min(1.0, max(0.0, (cam - (C0 - 900)) / 900))))
+    hl = []
+    for key, im, x, y, d in layers:
+        if key == "palms":
+            for sub, sx, sy in _sprites(key, im, x, y):
+                dx = (-1 if sx < WW / 2 else 1) * slide * (sub.width + 40)
+                hl.append((key, sub, sx + dx, sy + (C0 + (cam - C0) * d) - C0, d))
+        else:
+            hl.append((key, im, x, y, d))
+    hero = np.array(render(cam, hl).convert("RGB")).astype(np.float32)
+    sy = STAR[1] - (C0 + (cam - C0) * 0.12)
+    yy, xx = np.mgrid[: hero.shape[0], : hero.shape[1]]
+    d2 = ((xx - STAR[0]) ** 2 + (yy - sy) ** 2) / 90.0 ** 2
+    glow = np.exp(-d2)[..., None] * np.array([255, 236, 190]) * 0.55
+    hero = np.clip(hero + glow * (1 - hero / 255), 0, 255).astype(np.uint8)
+    Image.fromarray(hero).resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(7)).save(
+        os.path.join(PUB, "hero-soft.jpg"), quality=78, optimize=True)
+    print("  hero-soft.jpg %d KB" % (os.path.getsize(os.path.join(PUB, "hero-soft.jpg")) // 1024))
     print("  landing.jpg %d KB, landing-soft.jpg %d KB" % (
         os.path.getsize(os.path.join(PUB, "landing.jpg")) // 1024, os.path.getsize(os.path.join(PUB, "landing-soft.jpg")) // 1024))
     data = {
@@ -484,7 +495,6 @@ def stage_export(layers):
         "camera": {"landing": C0, "hero": C0 - HERO_UP, "bottom": C0 + BOTTOM_DOWN},
         "summit": {"x": SUMMIT[0], "y": SUMMIT[1], "depth": 0.62},
         "falls": FALLS,
-        "halo": halo,
         "widths": list(WIDTHS),
         "sprites": sprites,
     }

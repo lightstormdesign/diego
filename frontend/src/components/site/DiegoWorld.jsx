@@ -59,8 +59,12 @@ const DESCENT_SVH = 300; // scroll distance of the descent
 // runs from there down past the star, the mountain and the lake to the plants
 const DESCENT_SVH_PHONE = 460;
 const DRIFT_FROM = 0.5; // s after the swap
-const DRIFT_S = 4.6;
-const HERO_AT_PHONE = 1.4; // s after the swap: the hero fades in on the way up
+const DRIFT_S = 3.2;
+// ...then Burnell's landing: the world blurred and dimmed (a pre-blurred still
+// at the hero camera, world-m2/hero-soft.jpg, and the veil) under the mark,
+// the title, his five words and the short intro; the first scroll lifts it
+const HERO_AT_PHONE = DRIFT_FROM + DRIFT_S - 0.6;
+const HERO_DIM = 0.42;
 const SCROLL_EASE = 5; // per second: ys += (target - ys)(1 - e^(-dt*5))
 const DIM = 0.6; // the rest's veil: the forest and the painting at 40%
 const WAKE_S = 1.4; // the first scroll: veil off, soft painting off the sharp world
@@ -242,6 +246,7 @@ export const DiegoWorld = () => {
   const landingRef = useRef(null); // the no-WebGL reveal
   const flightSoftRef = useRef(null); // the flight's last frame, blurred
   const landSoftRef = useRef(null); // the landing painting, blurred (the reveal's last frame)
+  const heroSoftRef = useRef(null); // phones: the world at the hero camera, blurred
   const dimRef = useRef(null); // the rest's veil
   const songRef = useRef(null);
   const canvasRef = useRef(null);
@@ -284,7 +289,8 @@ export const DiegoWorld = () => {
     heroShown: false,
     heroOff: false,
     freeAt: 0,
-    wakeAt: 0, // the first scroll in the world
+    wakeAt: 0, // the first scroll in the world (phones: the swap)
+    restOffAt: 0, // phones: the first scroll, which lifts the hero's blur
     test: null,
   }).current;
 
@@ -726,7 +732,16 @@ export const DiegoWorld = () => {
       if (!S.wakeAt && S.freeAt && sc.scrollTop > 2) S.wakeAt = now;
       const wakeS = S.wakeAt ? now - S.wakeAt : 0;
       const wk = S.wakeAt ? (REDUCE ? 1 : ease(wakeS / WAKE_S)) : 0;
-      setDim(DIM * (1 - wk));
+      let dimV = DIM * (1 - wk);
+      if (L.phone) {
+        if (!S.restOffAt && sc.scrollTop > 2) S.restOffAt = now;
+        const rin = REDUCE ? 1 : ease(seg(ws, HERO_AT_PHONE - 0.2, HERO_AT_PHONE + 1.6));
+        const rout = S.restOffAt ? (REDUCE ? 1 : ease((now - S.restOffAt) / WAKE_S)) : 0;
+        const rest = rin * (1 - rout);
+        dimV = Math.max(dimV, HERO_DIM * rest);
+        if (heroSoftRef.current) heroSoftRef.current.style.opacity = String(Math.round(rest * 200) / 200);
+      }
+      setDim(dimV);
       if (landSoftRef.current) landSoftRef.current.style.opacity = String(1 - wk);
       if (wk >= 1) {
         // the intro stage (portal loop, flight, Diego) is done: not drawn at all
@@ -961,6 +976,8 @@ export const DiegoWorld = () => {
       {/* the reveal's last frame (the landing painting, soft), held over the
           sharp world until the first scroll wakes it */}
       <img ref={landSoftRef} src={media.landingSoft} alt="" aria-hidden className="pointer-events-none absolute max-w-none" style={{ ...stageStyle, opacity: 0 }} />
+      {/* phones: the world at the hero camera, blurred, under the hero */}
+      {lay.phone && phase === "world" && <img ref={heroSoftRef} src="/world-m2/hero-soft.jpg" alt="" aria-hidden className="pointer-events-none absolute max-w-none" style={{ ...stageStyle, opacity: 0 }} />}
 
       {/* fireflies over the flight (the clip has none), handed over to the
           world's own after the swap */}
@@ -979,7 +996,27 @@ export const DiegoWorld = () => {
       <div ref={dimRef} aria-hidden className="pointer-events-none absolute inset-0 bg-[#03040a]" style={{ opacity: 0, visibility: "hidden" }} />
 
       {/* the hero (fades in as the flight darkens) */}
-      <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""} ${lay.phone ? "v2" : ""}`} aria-hidden={!heroOn}>
+      {lay.phone ? (
+        // phones: Burnell's landing (and Sierra's phone hero): the mark out of
+        // a soft blur, the title, his five words, the short intro
+        <div ref={heroRef} className={`hero-v2 pointer-events-none absolute inset-0 px-6 text-center ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
+          <div className="flex h-full flex-col items-center justify-center pb-[20svh]">
+            <NorthStarMarkImage className="v2-mark w-[clamp(6.5rem,min(36vw,18svh),10rem)]" />
+            <div className="v2-copy flex flex-col items-center">
+              <p className="font-display text-metallic-grad mt-9 text-[1.75rem] leading-tight" style={{ textWrap: "balance" }}>
+                {HERO_TITLE}
+              </p>
+              <p className="font-label mt-4 whitespace-nowrap text-[0.54rem] uppercase tracking-[0.22em] text-[var(--sm-gold)] text-legible" style={{ marginRight: "-0.22em" }}>
+                {HERO_SUMMARY.replace(/\.$/, "").split(/,\s*/).join("  ·  ")}
+              </p>
+              <p className="font-body mt-6 max-w-[20.5rem] text-[0.98rem] font-light leading-relaxed text-white/85 text-legible" style={{ textWrap: "balance" }}>
+                {HERO_INTRO}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+      <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
         <div className="hero-col absolute left-1/2 top-[56%] flex w-[min(90%,44rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
           <NorthStarMarkImage className="hero-mark w-[clamp(6.5rem,13vw,9.5rem)]" />
           <p className="hero-summary font-display mt-6 text-[clamp(1.25rem,2.3vw,1.85rem)] leading-snug tracking-[0.04em] text-[var(--sm-white)] text-legible">{HERO_SUMMARY}</p>
@@ -987,6 +1024,7 @@ export const DiegoWorld = () => {
           <p className="hero-intro font-body mt-5 max-w-[34rem] text-[clamp(1rem,1.25vw,1.15rem)] leading-relaxed text-white/85 text-legible">{HERO_INTRO}</p>
         </div>
       </div>
+      )}
       <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`} aria-hidden>
         <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
         <i className="world-hint-line" />
