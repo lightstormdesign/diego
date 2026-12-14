@@ -345,6 +345,17 @@ def ownership(cam, layers, H=int(STAGE_H)):
     return own
 
 
+def sky_grade(im):
+    """The sky group's fixed calm grade: less magenta, a touch darker, deeper blue."""
+    arr = np.array(im)
+    lab = _lab(np.ascontiguousarray(arr[..., :3]))
+    lab[..., 0] *= 0.92
+    lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.70
+    lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.95 - 3
+    arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+    return Image.fromarray(arr)
+
+
 def stage_grade(layers):
     """Match each layer to its region of the master in Lab (mean/std, part
     strength), so the stack reads as one calm moonlit painting."""
@@ -379,13 +390,7 @@ def stage_grade(layers):
             # the master's sky corners are palm fronds and its centre is the
             # star, so its statistics don't describe a sky: a fixed calm grade
             # (less magenta, a touch darker, deeper blue) instead
-            arr = np.array(im)
-            lab = _lab(np.ascontiguousarray(arr[..., :3]))
-            lab[..., 0] *= 0.92
-            lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.70
-            lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.95 - 3
-            arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
-            out.append((key, Image.fromarray(arr), x, y, d))
+            out.append((key, sky_grade(im), x, y, d))
             print("grade %-9s (fixed sky grade)" % key)
             continue
         g = {"jaguar": "stream"}.get(key, key)
@@ -433,12 +438,14 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # The clouds at the hero camera: spread through the middle of the view, then
 # parting to the sides (their PLACE spots) as the camera comes down, like
 # Burnell's trees. Stage px at the hero camera: left, top, scale (of PLACE's).
+# Not a row of equals: the tall spiral cumulus is oversized and runs off the
+# right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    "cloud-3": (-90, 760, 1.0),  # the long wisp, left
-    "cloud-2": (110, 1075, 1.0),  # small, left
-    "cloud-5": (-40, 1250, 1.0),  # left, low
-    "cloud-6": (600, 830, 0.9),  # right
-    "cloud-4": (700, 1150, 0.85),  # the spiral cumulus, right, low
+    "cloud-4": (560, 930, 2.1),  # the tall spiral cumulus, oversized, off the right edge
+    "cloud-6": (-200, 1010, 0.95),  # the wide one, low left, off the left edge
+    "cloud-3": (330, 880, 1.0),  # the long wisp, across the cumulus's flank
+    "cloud-5": (-70, 760, 0.75),  # left, higher, smaller
+    "cloud-2": (770, 520, 0.85),  # a small wisp, high right
 }
 
 
@@ -486,9 +493,17 @@ def stage_export(layers):
         for i, (sub, sx, sy) in enumerate(_sprites(key, im, x, y, crop=not cloud)):
             name = key if i == 0 else f"{key}-{i + 1}"
             opaque = key == "sky"
+            px = sub  # the pixels saved; sub's size is the sprite's size in world units
+            if cloud and CLOUD_HERO[key][2] > 1:
+                # shown bigger than placed at the hero camera: saved at that size, so it stays sharp
+                hs = CLOUD_HERO[key][2]
+                sc = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)[key]
+                px = sky_grade(placed_rgba(key, key, sc * hs))
+                px = _sprites(key, px, 0, 0, crop=False)[0][0]
             for w in WIDTHS:
                 f = w / WW
-                out = sub.resize((max(1, round(sub.width * f)), max(1, round(sub.height * f))), Image.LANCZOS)
+                r = px.width / sub.width
+                out = px.resize((max(1, round(sub.width * f * r)), max(1, round(sub.height * f * r))), Image.LANCZOS)
                 path = os.path.join(PUB, f"{name}-{w}.webp")
                 if opaque:
                     out.convert("RGB").save(path, quality=82, method=6)

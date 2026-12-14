@@ -291,10 +291,12 @@ html.world-home .film-grain { animation: none !important; }
 .world-hero.on > * > *, .world-hero.on > .hero-title { opacity: 1; transform: none; }
 /* phones (world v2): Burnell's landing. The mark grows out of a soft blur,
    then the words rise in; the first scroll sends them away with the blur */
-.hero-v2 .v2-mark { opacity: 0; transform: scale(0.86); filter: blur(10px); transition: opacity 1.5s ease, transform 2.2s cubic-bezier(0.16, 1, 0.3, 1), filter 1.5s ease; }
-.hero-v2 .v2-copy { opacity: 0; transform: translateY(10px); transition: opacity 1.4s ease 0.5s, transform 1.4s ease 0.5s; }
-.hero-v2.on .v2-mark { opacity: 1; transform: none; filter: none; }
-.hero-v2.on .v2-copy { opacity: 1; transform: none; }
+/* Sierra's phone entrance: the mark wipes in from the left, the words come
+   out of a soft blur (2s each); the first scroll sends them away together */
+.hero-v2 .v2-mark { opacity: 0; clip-path: inset(0 100% 0 0); transition: opacity 2s cubic-bezier(0.22, 1, 0.36, 1) 0.25s, clip-path 2s cubic-bezier(0.22, 1, 0.36, 1) 0.25s; }
+.hero-v2 .v2-copy { opacity: 0; filter: blur(10px); transition: opacity 2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s, filter 2s cubic-bezier(0.22, 1, 0.36, 1) 0.55s; }
+.hero-v2.on .v2-mark { opacity: 1; clip-path: inset(0 0% 0 0); }
+.hero-v2.on .v2-copy { opacity: 1; filter: blur(0); }
 .hero-v2.on.off .v2-mark, .hero-v2.on.off .v2-copy { opacity: 0; transition: opacity 0.9s ease; }
 .hero-v2.on.off { visibility: hidden; transition: visibility 0s linear 1s; }
 .text-metallic-grad {

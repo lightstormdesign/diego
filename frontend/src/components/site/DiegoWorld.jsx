@@ -997,24 +997,28 @@ export const DiegoWorld = () => {
 
       {/* the hero (fades in as the flight darkens) */}
       {lay.phone ? (
-        // phones: Burnell's landing (and Sierra's phone hero): the mark out of
-        // a soft blur, the title, his five words, the short intro
-        <div ref={heroRef} className={`hero-v2 pointer-events-none absolute inset-0 px-6 text-center ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
-          <div className="flex h-full flex-col items-center justify-center pb-[20svh]">
-            <NorthStarMarkImage className="v2-mark w-[clamp(6.5rem,min(36vw,18svh),10rem)]" />
-            <div className="v2-copy flex flex-col items-center">
-              <p className="font-display text-metallic-grad mt-9 text-[1.75rem] leading-tight" style={{ textWrap: "balance" }}>
-                {HERO_TITLE}
-              </p>
-              <p className="font-label mt-4 whitespace-nowrap text-[0.54rem] uppercase tracking-[0.22em] text-[var(--sm-gold)] text-legible" style={{ marginRight: "-0.22em" }}>
-                {HERO_SUMMARY.replace(/\.$/, "").split(/,\s*/).join("  ·  ")}
-              </p>
-              <p className="font-body mt-6 max-w-[20.5rem] text-[0.98rem] font-light leading-relaxed text-white/85 text-legible" style={{ textWrap: "balance" }}>
-                {HERO_INTRO}
-              </p>
+        // phones: Sierra's phone hero over Burnell's blurred world. Diego's
+        // mark sits exactly on the North Star of the hero view (the star's
+        // place at the hero camera, sky depth), the title and the short intro
+        // under it; the mark wipes in, the words come out of a blur
+        (() => {
+          const k2 = lay.stageW / M2.data.world.w;
+          const starY = lay.stageT + (M2.data.star.y - (M2.C0 + (M2.HERO - M2.C0) * 0.12)) * k2;
+          const markW = Math.min(208, lay.W * 0.5, lay.H * 0.24); // Sierra's 13rem, kept clear of the words on short screens
+          return (
+            <div ref={heroRef} className={`hero-v2 pointer-events-none absolute inset-0 px-4 text-center ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
+              <div className="v2-mark absolute" style={{ left: "50%", top: starY, width: markW, height: markW, marginLeft: -markW / 2, marginTop: -markW / 2 }}>
+                <NorthStarMarkImage className="w-full" />
+              </div>
+              <div className="v2-copy absolute inset-x-4 flex flex-col items-center" style={{ top: starY + markW / 2 + 32 }}>
+                <p className="font-display text-metallic-grad text-[1.8rem] leading-tight">{HERO_TITLE}</p>
+                <p className="font-body mt-6 text-[1rem] font-light leading-relaxed text-[var(--sm-gold-light)] text-legible" style={{ maxWidth: "21.5rem", textWrap: "balance" }}>
+                  {HERO_INTRO}
+                </p>
+              </div>
             </div>
-          </div>
-        </div>
+          );
+        })()
       ) : (
       <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
         <div className="hero-col absolute left-1/2 top-[56%] flex w-[min(90%,44rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
