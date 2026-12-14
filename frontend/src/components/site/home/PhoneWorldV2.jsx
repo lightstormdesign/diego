@@ -49,12 +49,16 @@ const STAR_LAYERS = [
   { depth: 0.18, n: 70, r: [0.6, 1.15], a: [0.45, 0.9] },
   { depth: 0.26, n: 34, r: [0.8, 1.5], a: [0.6, 1] },
 ];
+export const STAR_BANDS = STAR_LAYERS.map((Ls) => ({
+  depth: Ls.depth,
+  y0: off(V2.camera.hero, Ls.depth) - 40,
+  y1: off(C0, Ls.depth) + 980, // the ridges' line at the landing
+}));
 const makeStars = () => {
   const R = rng(20261214);
   const out = [];
-  for (const Ls of STAR_LAYERS) {
-    const y0 = off(V2.camera.hero, Ls.depth) - 40;
-    const y1 = off(C0, Ls.depth) + 980; // the ridges' line at the landing
+  for (const [li, Ls] of STAR_LAYERS.entries()) {
+    const { y0, y1 } = STAR_BANDS[li];
     for (let i = 0; i < Ls.n; i++) {
       const x = R() * WW;
       const y = y0 + R() * (y1 - y0);
@@ -63,6 +67,8 @@ const makeStars = () => {
       if (dx * dx + dy * dy < 120 * 120) continue;
       const big = R() > 0.93;
       out.push({
+        li,
+        g: out.length % 2, // two twinkle groups per depth
         x,
         y,
         d: Ls.depth,
@@ -119,34 +125,47 @@ const geoPaths = (() => {
 })();
 
 const SW = 2.2; // the stage shows the geometry at ~0.45 scale: lines ~1px
+// Two SVGs, each turned as a whole by its own box (a composited transform: the
+// lines are drawn once, never repainted while they turn): the rings and petals
+// one way, the star and its rays the other.
+const GEO_DEFS = (id) => (
+  <defs>
+    <radialGradient id={id} cx="0" cy="0" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stopColor="#fff6e2" />
+      <stop offset="0.5" stopColor="#f3d28b" />
+      <stop offset="1" stopColor="#c99a4e" />
+    </radialGradient>
+  </defs>
+);
 const SacredGeometry = () => (
-  <svg viewBox="-320 -320 640 640" className="m2-geo-svg" aria-hidden>
-    <defs>
-      <radialGradient id="m2-gold" cx="0" cy="0" r="320" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stopColor="#fff6e2" />
-        <stop offset="0.5" stopColor="#f3d28b" />
-        <stop offset="1" stopColor="#c99a4e" />
-      </radialGradient>
-    </defs>
-    <g fill="none" stroke="url(#m2-gold)" strokeLinecap="round">
-      <g className="m2-geo-spin">
-        <circle className="m2-draw" pathLength="1" r="292" strokeWidth={1.1 * SW} opacity="0.75" />
-        <circle className="m2-fade" r="280" strokeWidth={0.6 * SW} opacity="0.45" strokeDasharray="2 7" />
-        <circle className="m2-draw" pathLength="1" r="232" strokeWidth={0.7 * SW} opacity="0.5" />
-        <path className="m2-draw" pathLength="1" d={geoPaths.lotus} strokeWidth={0.8 * SW} opacity="0.62" />
-        <circle className="m2-draw" pathLength="1" r="124" strokeWidth={0.8 * SW} opacity="0.6" />
-        {geoPaths.petals.map((p, i) => (
-          <circle key={i} className="m2-draw" pathLength="1" cx={p.cx} cy={p.cy} r={p.r} strokeWidth={0.6 * SW} opacity="0.42" />
-        ))}
-      </g>
-      <g className="m2-geo-spin-r">
-        <path className="m2-draw" pathLength="1" d={geoPaths.star} strokeWidth={0.8 * SW} opacity="0.6" />
-        {geoPaths.lines.map((l, i) => (
-          <path key={i} className="m2-draw" pathLength="1" d={l.d} strokeWidth={0.7 * SW} opacity={l.o} />
-        ))}
-      </g>
-    </g>
-  </svg>
+  <>
+    <div className="m2-geo-part m2-geo-spin">
+      <svg viewBox="-320 -320 640 640" className="m2-geo-svg" aria-hidden>
+        {GEO_DEFS("m2-gold-a")}
+        <g fill="none" stroke="url(#m2-gold-a)" strokeLinecap="round">
+          <circle className="m2-draw" pathLength="1" r="292" strokeWidth={1.1 * SW} opacity="0.75" />
+          <circle className="m2-fade" r="280" strokeWidth={0.6 * SW} opacity="0.45" strokeDasharray="2 7" />
+          <circle className="m2-draw" pathLength="1" r="232" strokeWidth={0.7 * SW} opacity="0.5" />
+          <path className="m2-draw" pathLength="1" d={geoPaths.lotus} strokeWidth={0.8 * SW} opacity="0.62" />
+          <circle className="m2-draw" pathLength="1" r="124" strokeWidth={0.8 * SW} opacity="0.6" />
+          {geoPaths.petals.map((p, i) => (
+            <circle key={i} className="m2-draw" pathLength="1" cx={p.cx} cy={p.cy} r={p.r} strokeWidth={0.6 * SW} opacity="0.42" />
+          ))}
+        </g>
+      </svg>
+    </div>
+    <div className="m2-geo-part m2-geo-spin-r">
+      <svg viewBox="-320 -320 640 640" className="m2-geo-svg" aria-hidden>
+        {GEO_DEFS("m2-gold-b")}
+        <g fill="none" stroke="url(#m2-gold-b)" strokeLinecap="round">
+          <path className="m2-draw" pathLength="1" d={geoPaths.star} strokeWidth={0.8 * SW} opacity="0.6" />
+          {geoPaths.lines.map((l, i) => (
+            <path key={i} className="m2-draw" pathLength="1" d={l.d} strokeWidth={0.7 * SW} opacity={l.o} />
+          ))}
+        </g>
+      </svg>
+    </div>
+  </>
 );
 
 // the fireflies: low, over the stream and the plants (world units, depth 1)
@@ -161,26 +180,55 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
   // 1080-wide sprites where the screen is that sharp (DPR capped at 2), else 750
   const big = lay.W * Math.min(window.devicePixelRatio || 1, 2) > 800;
   const els = useRef({});
-  const canvasRef = useRef(null);
+  const canvases = useRef({});
   const stars = useRef(null);
   if (!stars.current) stars.current = makeStars();
-  const st = useRef({ offs: {}, dpr: 1, skyOn: true, cleared: false, geoOn: false, palms: -1, floor: -1, flies: -1 }).current;
+  const st = useRef({ tf: {}, offs: {}, dpr: 1, skyOn: true, cleared: false, geoOn: false, palms: -1, floor: -1, flies: -1 }).current;
 
-  // the stars' canvas: the screen, DPR capped at 2
+  // the stars: drawn once per layout into six canvases (three depths, two
+  // twinkle groups), which then only move and fade (composited: no per-frame
+  // drawing). DPR capped at 2, so they stay crisp.
   useLayoutEffect(() => {
-    const c = canvasRef.current;
-    if (!c) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.width = Math.round(lay.W * dpr);
-    c.height = Math.round(lay.H * dpr);
-    st.dpr = dpr;
-  }, [lay, st]);
+    STAR_BANDS.forEach((band, li) => {
+      for (let g = 0; g < 2; g++) {
+        const c = canvases.current[`stars${li}${g}`];
+        if (!c) continue;
+        c.width = Math.round(WW * k * dpr);
+        c.height = Math.round((band.y1 - band.y0) * k * dpr);
+        const ctx = c.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const s of stars.current) {
+          if (s.li !== li || s.g !== g) continue;
+          const sx = s.x * k;
+          const sy = (s.y - band.y0) * k;
+          const r = Math.max(0.5, s.r * Math.max(0.75, k * 1.6));
+          ctx.globalAlpha = s.a;
+          ctx.fillStyle = s.warm ? "#ffe7b8" : "#e8efff";
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+          if (s.big) {
+            // a faint cross of light on the brightest
+            ctx.globalAlpha = s.a * 0.35;
+            ctx.fillRect(sx - r * 4, sy - 0.25, r * 8, 0.5);
+            ctx.fillRect(sx - 0.25, sy - r * 4, 0.5, r * 8);
+          }
+        }
+      }
+    });
+  }, [k]);
 
   const place = (key, depth, yUnits, cam, tx, ty, h) => {
     const el = els.current[key];
     if (!el) return;
     const y = (yUnits - off(cam, depth)) * k;
-    el.style.transform = `translate3d(${tx.toFixed(2)}px,${(y + ty).toFixed(2)}px,0)`;
+    // only when it moved: an unchanged write still costs the compositor a commit
+    const tf = `translate3d(${tx.toFixed(1)}px,${(y + ty).toFixed(1)}px,0)`;
+    if (st.tf[key] !== tf) {
+      st.tf[key] = tf;
+      el.style.transform = tf;
+    }
     if (h != null) {
       const top = lay.stageT + y;
       const away = top > lay.H * 1.1 || top + h * k < -lay.H * 0.1;
@@ -190,45 +238,6 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         el.style.visibility = away ? "hidden" : "";
       }
     }
-  };
-
-  const drawStars = (cam, T, tiltX) => {
-    const c = canvasRef.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    // nothing to draw once the sky is far above the screen
-    const on = cam < C0 + 900;
-    if (!on) {
-      if (!st.cleared) {
-        ctx.clearRect(0, 0, c.width, c.height);
-        st.cleared = true;
-      }
-      return;
-    }
-    st.cleared = false;
-    const d = st.dpr;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    ctx.clearRect(0, 0, lay.W, lay.H);
-    for (const s of stars.current) {
-      const sx = lay.stageL + s.x * k + tiltX * s.d;
-      const sy = lay.stageT + (s.y - off(cam, s.d)) * k;
-      if (sx < -4 || sx > lay.W + 4 || sy < -4 || sy > lay.H + 4) continue;
-      const tw = REDUCE ? 0.8 : 0.55 + 0.45 * Math.sin(T * s.w + s.p);
-      const a = s.a * tw;
-      const r = Math.max(0.5, s.r * Math.max(0.75, k * 1.6));
-      ctx.globalAlpha = a;
-      ctx.fillStyle = s.warm ? "#ffe7b8" : "#e8efff";
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-      if (s.big) {
-        // a faint cross of light on the brightest
-        ctx.globalAlpha = a * 0.35;
-        ctx.fillRect(sx - r * 4, sy - 0.25, r * 8, 0.5);
-        ctx.fillRect(sx - 0.25, sy - r * 4, 0.5, r * 8);
-      }
-    }
-    ctx.globalAlpha = 1;
   };
 
   useImperativeHandle(ref, () => ({
@@ -260,7 +269,9 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         st.floor = fl;
         els.current.floor.style.opacity = String(fl);
       }
-      drawStars(cam, T, tx * tilt(0.18));
+      STAR_BANDS.forEach((band, li) => {
+        for (let g = 0; g < 2; g++) place(`stars${li}${g}`, band.depth, band.y0, cam, tx * tilt(band.depth), ty * tilt(band.depth), band.y1 - band.y0);
+      });
     },
   }));
 
@@ -312,7 +323,21 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     <div className="m2-world absolute" style={{ left: lay.stageL, top: lay.stageT, width: lay.stageW, height: lay.stageH, fontSize: `${k * 10}px` }}>
       {V2.sprites.map((s, i) => (
         <Fragment key={s.key}>
-          {i === 1 && <canvas ref={canvasRef} aria-hidden className="m2-stars absolute" style={{ left: -lay.stageL, top: -lay.stageT, width: lay.W, height: lay.H }} />}
+          {i === 1 &&
+            STAR_BANDS.map((band, li) =>
+              [0, 1].map((g) => (
+                <canvas
+                  key={`stars${li}${g}`}
+                  ref={(el) => {
+                    canvases.current[`stars${li}${g}`] = el;
+                    els.current[`stars${li}${g}`] = el;
+                  }}
+                  aria-hidden
+                  className={`m2-layer m2-stars m2-tw-${g ? "b" : "a"} absolute`}
+                  style={{ left: 0, top: 0, width: WW * k, height: (band.y1 - band.y0) * k, animationDelay: `${-li * 1.7}s` }}
+                />
+              ))
+            )}
           {i === firstCloud && (
             <div ref={(el) => (els.current.star = el)} className="m2-layer m2-star absolute" style={{ left: STAR.x * k, top: 0 }}>
               <div className="m2-geo" style={{ width: 640 * k, height: 640 * k }}>

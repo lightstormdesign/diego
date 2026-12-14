@@ -489,6 +489,10 @@ html.world-home .film-grain { animation: none !important; }
 /* ---------------------------------------------------------------- phone world v2 (PhoneWorldV2.jsx) */
 .m2-layer { will-change: transform; contain: layout style; }
 .m2-stars { pointer-events: none; }
+/* the stars twinkle in two groups per depth, out of step (opacity only) */
+.m2-tw-a { animation: m2-tw 5.2s ease-in-out infinite; }
+.m2-tw-b { animation: m2-tw 7.4s ease-in-out infinite reverse; }
+@keyframes m2-tw { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 /* the aurora: a slow ripple and a breathing brightness (transform and opacity only) */
 .m2-shimmer { transform-origin: 50% 40%; animation: m2-shimmer 17s ease-in-out infinite; }
 @keyframes m2-shimmer {
@@ -530,8 +534,10 @@ html.world-home .film-grain { animation: none !important; }
 .m2-star.geo-on .m2-geo { opacity: 1; animation: m2-geo-pulse 7s ease-in-out 3s infinite; }
 @keyframes m2-geo-pulse { 0%, 100% { opacity: 0.82; } 50% { opacity: 1; } }
 .m2-geo-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.m2-geo-spin { transform-origin: 0 0; animation: m2-spin 240s linear infinite; }
-.m2-geo-spin-r { transform-origin: 0 0; animation: m2-spin 320s linear infinite reverse; }
+.m2-geo { position: absolute; }
+.m2-geo-part { position: absolute; inset: 0; will-change: transform; }
+.m2-geo-spin { animation: m2-spin 240s linear infinite; }
+.m2-geo-spin-r { animation: m2-spin 320s linear infinite reverse; }
 @keyframes m2-spin { to { transform: rotate(360deg); } }
 .m2-draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 3.6s cubic-bezier(0.45, 0, 0.25, 1); }
 .m2-star.geo-on .m2-draw { stroke-dashoffset: 0; }
@@ -547,7 +553,7 @@ html.world-home .film-grain { animation: none !important; }
 @keyframes m2-summit { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 /* the waterfalls: streaks falling down a strip, with mist and spray at the foot */
 .m2-fall {
-  overflow: hidden; mix-blend-mode: screen; opacity: 0.5;
+  overflow: hidden; opacity: 0.42;
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
 }
@@ -557,6 +563,7 @@ html.world-home .film-grain { animation: none !important; }
     repeating-linear-gradient(180deg, transparent 0 9px, rgba(235, 244, 255, 0.55) 12px, transparent 17px 26px),
     repeating-linear-gradient(90deg, transparent 0 1px, rgba(10, 14, 30, 0.55) 2px 3px, transparent 4px 5px);
   animation: m2-flow 1.4s linear infinite;
+  will-change: transform;
 }
 @keyframes m2-flow { to { transform: translateY(50%); } }
 .m2-mist {
@@ -587,7 +594,7 @@ html.world-home .film-grain { animation: none !important; }
   .lw-twinkle, .lw-star-halo, .lw-moth-path, .lw-moth, .lw-mist, .lw-falls-mist, .lw-breathe { animation: none !important; }
   .lw-breathe { opacity: 0.5; }
   .lw-shooting, .lw-flock, .lw-firefly, .lw-leaf-fall { display: none; }
-  .m2-shimmer, .m2-sway-l, .m2-sway-r, .m2-sway-p, .m2-star *, .m2-summit, .m2-fall-flow, .m2-mist, .m2-spray, .m2-geo-spin, .m2-geo-spin-r { animation: none !important; }
+  .m2-tw-a, .m2-tw-b, .m2-shimmer, .m2-sway-l, .m2-sway-r, .m2-sway-p, .m2-star *, .m2-summit, .m2-fall-flow, .m2-mist, .m2-spray, .m2-geo-spin, .m2-geo-spin-r { animation: none !important; }
   .m2-draw, .m2-fade, .m2-geo { transition: none !important; }
   .m2-spray { display: none; }
   .world-hero > * > *, .world-hero > .hero-title { transition-duration: 0.01s !important; transition-delay: 0s !important; }
