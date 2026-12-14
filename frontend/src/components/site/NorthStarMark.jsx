@@ -1,33 +1,24 @@
-// Diego's mark: the North Star (the prototype's 8-point star in a circle),
-// redrawn bigger and more stylized, in the same spirit as the painted
-// clouds' spirals: compass-rose points, fine rays, a golden spiral winding
-// out from the heart ("the true north star is found within... where all
-// directions meet", his intake), sacred-geometry rings. Starlight gold to
-// warm white. Diego has no logo file: this is his mark for now, and the
-// favicon.
-//
-// The SVG lives here once. tools/render-mark.js renders it, with a slight
-// hand-drawn wobble, to /diego-mark.webp and its two pre-blurred glows
-// (/diego-mark-glow-soft.webp, -bright.webp) and the favicons; the hero
-// shows those images and breathes by crossfading the glows (never an
-// animated filter). The live SVG is used small (the menu's Home icon).
+// Diego's mark: the North Star (an eight-pointed compass star in a broken
+// ring, with lotus petals, gold nodes and two cloud spirals), refined in
+// ChatGPT from the first coded mark and approved by Trevor. The artwork is
+// assets/brand/diego-mark-v2-source.png; tools/build_mark.py makes the images
+// the site serves from it: the mark, a small copy, its two pre-blurred glows
+// (the hero breathes by crossfading them, never an animated filter), the
+// favicons and the Apple touch icon.
 
-import { markSvg } from "@/utils/markSvg";
-
-// Small live version (the menu's Home icon, etc.)
+// Small version (the menu's Home icon, the footer)
 export const NorthStarMark = ({ className = "", title }) => (
-  <span
-    className={`inline-block ${className}`}
-    role={title ? "img" : undefined}
-    aria-label={title}
+  <img
+    src="/diego-mark-sm.webp"
+    alt={title || ""}
     aria-hidden={title ? undefined : true}
-    // generated from constants above, no user content
-    dangerouslySetInnerHTML={{ __html: markSvg({ size: "100%" }) }}
+    draggable={false}
+    className={`inline-block select-none object-contain ${className}`}
   />
 );
 
-// The hero's version: the pre-rendered mark, over two pre-blurred glows
-// that crossfade to breathe (opacity only).
+// The hero's version: the mark over two pre-blurred glows that crossfade to
+// breathe (opacity only).
 export const NorthStarMarkImage = ({ className = "", style }) => (
   <div className={`relative ${className}`} style={style} aria-hidden>
     <img src="/diego-mark-glow-soft.webp" alt="" className="pointer-events-none absolute left-1/2 top-1/2 w-[190%] max-w-none -translate-x-1/2 -translate-y-1/2 select-none" />

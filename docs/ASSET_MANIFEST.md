@@ -41,7 +41,7 @@ These come from `assets/mobile/`; see `docs/MOBILE_ADDENDUM.md`.
 ## Mark and icons
 | Site file | Source |
 |---|---|
-| `diego-mark.webp`, `diego-mark-glow-{soft,bright}.webp`, `favicon.ico`, `favicon-32.png`, `favicon-512.png`, `apple-touch-icon.png` | Drawn in code (`src/utils/markSvg.js`, rendered by `tools/render-mark.js`). **No logo file came with the package.** Swap these when Diego sends his logo |
+| `diego-mark.webp`, `diego-mark-glow-{soft,bright}.webp`, `favicon.ico`, `favicon-32.png`, `favicon-512.png`, `apple-touch-icon.png` | From the approved mark artwork (`assets/brand/diego-mark-v2-source.png`, refined in ChatGPT), built by `tools/build_mark.py` (also `diego-mark-sm.webp`) |
 
 ## Photos
 Each photo has a web copy (`diego-*.webp`, used on the pages) and a full-size press copy
