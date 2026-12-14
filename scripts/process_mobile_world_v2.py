@@ -180,9 +180,12 @@ def stage_key():
 # lines up as placed.
 STAR = (540.0, 364.0)
 C0 = STAR[1] - STAR_FRAC * STAGE_H  # -103.5
-HERO_UP = 600.0  # the hero camera: this far above the landing (the sky, the star, the mountain)
+HERO_UP = 1450.0  # the hero camera: this far above the landing (the sky, the clouds, the mountain's tip)
 S0 = WW / 1024.0  # the smallest scale that spans the width (1.0547)
 MARGIN = 24  # each side, for the phone's tilt
+SKY_S = 0.95  # the lotus sky's scale: its lotus at the master's size
+SKY_PAD_X = 84  # px mirrored onto each side of M01b
+SKY_PAD_TOP = 330  # px added above it
 
 # Placements: (keyed file, scale, x, y, depth). Feature-matched to the master
 # (SIFT + RANSAC: stream, mountain, lake, plants, hills) where the match held,
@@ -194,7 +197,9 @@ def S(k):
 
 PLACE = [
     # key        file             scale   x      y       depth
-    ("sky",       "sky",          1.85,  -96,  -1547,   0.12),  # moon at world ~(150, 30)
+    # the lotus sky (M01b): its star (513, 368) on STAR, the lotus at the
+    # master's size; widened and raised by sky_lotus() (pads below)
+    ("sky",       "sky",          SKY_S, STAR[0] - (513 + SKY_PAD_X) * SKY_S, STAR[1] - (368 + SKY_PAD_TOP) * SKY_S, 0.12),
     ("aurora",    "aurora",       1.15,  -14,   -424,   0.22),  # its open pocket round the star
     ("cloud-4",   "cloud-4",      0.62,  640,   -650,   0.30),  # tall spiral, right, hero sky
     ("cloud-3",   "cloud-3",      0.60,  -60,   -420,   0.28),  # long wisp, left, high
@@ -213,9 +218,30 @@ PLACE = [
 WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
 
 
+def sky_lotus():
+    """M01b, the lotus sky, made wide enough for the stage (its sides mirrored:
+    plain starry sky there) and tall enough for the hero camera (its top 140
+    rows, clear of the moon and the lotus, mirrored upward, flipped side to
+    side on alternate copies so the stars don't repeat visibly)."""
+    a = np.array(Image.open(src("M01b sky lotus.png")).convert("RGB"))
+    a = np.concatenate([a[:, SKY_PAD_X:0:-1], a, a[:, -2 : -2 - SKY_PAD_X : -1]], axis=1)
+    band = a[:140]
+    ups, flip = [], False
+    while sum(u.shape[0] for u in ups) < SKY_PAD_TOP:
+        b = band[::-1]
+        if flip:
+            b = b[:, ::-1]
+        ups.insert(0, b)
+        band = b
+        flip = not flip
+    top = np.concatenate(ups, axis=0)[-SKY_PAD_TOP:]
+    a = np.concatenate([top, a], axis=0)
+    return Image.fromarray(a).convert("RGBA")
+
+
 def placed_rgba(key, file, scale):
     if key == "sky":
-        im = Image.open(src("M01 sky backdrop (original with moon).png")).convert("RGBA")
+        im = sky_lotus()
     else:
         im = Image.open(os.path.join(OUT, f"keyed-{file}.png")).convert("RGBA")
     w, h = round(im.width * scale), round(im.height * scale)
@@ -404,12 +430,30 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
          for (a, b, c, d), lay, mist in _FALLS_STAGE]
 
 
-def _sprites(key, im, x, y):
+# The clouds at the hero camera: spread through the middle of the view, then
+# parting to the sides (their PLACE spots) as the camera comes down, like
+# Burnell's trees. Stage px at the hero camera: left, top, scale (of PLACE's).
+CLOUD_HERO = {
+    "cloud-3": (-90, 760, 1.0),  # the long wisp, left
+    "cloud-2": (110, 1075, 1.0),  # small, left
+    "cloud-5": (-40, 1250, 1.0),  # left, low
+    "cloud-6": (600, 830, 0.9),  # right
+    "cloud-4": (700, 1150, 0.85),  # the spiral cumulus, right, low
+}
+
+
+def cloud_hero(key, d):
+    """A cloud's hero place in world units: x, y, scale."""
+    hx, hy, hs = CLOUD_HERO[key]
+    return hx, hy + C0 + (-HERO_UP) * d, hs
+
+
+def _sprites(key, im, x, y, crop=True):
     """Crop a placed layer to what is visible in the 1080-wide world, and split
     it where a wide empty band runs top to bottom (palms: two sides)."""
     a = np.array(im)
-    x0 = max(0, -round(x))
-    x1 = min(a.shape[1], WW - round(x))
+    x0 = max(0, -round(x)) if crop else 0
+    x1 = min(a.shape[1], WW - round(x)) if crop else a.shape[1]
     a = a[:, x0:x1]
     ox = round(x) + x0
     al = a[..., 3]
@@ -438,7 +482,8 @@ def stage_export(layers):
             os.remove(os.path.join(PUB, f))
     sprites, total = [], {w: 0 for w in WIDTHS}
     for key, im, x, y, d in layers:
-        for i, (sub, sx, sy) in enumerate(_sprites(key, im, x, y)):
+        cloud = key in CLOUD_HERO
+        for i, (sub, sx, sy) in enumerate(_sprites(key, im, x, y, crop=not cloud)):
             name = key if i == 0 else f"{key}-{i + 1}"
             opaque = key == "sky"
             for w in WIDTHS:
@@ -454,7 +499,11 @@ def stage_export(layers):
                 name, sub.width, sub.height, sx, sy, d,
                 os.path.getsize(os.path.join(PUB, f"{name}-1080.webp")) // 1024,
                 os.path.getsize(os.path.join(PUB, f"{name}-750.webp")) // 1024))
-            sprites.append({"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d})
+            sp = {"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d}
+            if cloud:
+                hx, hy, hs = cloud_hero(key, d)
+                sp["hero"] = {"x": hx, "y": round(hy, 1), "s": hs}
+            sprites.append(sp)
     for w in WIDTHS:
         print("  total at %d: %d KB" % (w, total[w] // 1024))
     # the reveal stills: the landing composite, sharp and soft, as the stage
@@ -475,6 +524,11 @@ def stage_export(layers):
             for sub, sx, sy in _sprites(key, im, x, y):
                 dx = (-1 if sx < WW / 2 else 1) * slide * (sub.width + 40)
                 hl.append((key, sub, sx + dx, sy + (C0 + (cam - C0) * d) - C0, d))
+        elif key in CLOUD_HERO:
+            sub, sx, sy = _sprites(key, im, x, y, crop=False)[0]
+            hx, hy, hs = cloud_hero(key, d)
+            sub = sub.resize((round(sub.width * hs), round(sub.height * hs)), Image.LANCZOS)
+            hl.append((key, sub, hx, hy, d))
         else:
             hl.append((key, im, x, y, d))
     hero = np.array(render(cam, hl).convert("RGB")).astype(np.float32)

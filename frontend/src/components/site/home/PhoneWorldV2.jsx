@@ -137,12 +137,12 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     });
   }, [k]);
 
-  const place = (key, depth, yUnits, cam, tx, ty, h) => {
+  const place = (key, depth, yUnits, cam, tx, ty, h, sc = 1) => {
     const el = els.current[key];
     if (!el) return;
     const y = (yUnits - off(cam, depth)) * k;
     // only when it moved: an unchanged write still costs the compositor a commit
-    const tf = `translate3d(${tx.toFixed(1)}px,${(y + ty).toFixed(1)}px,0)`;
+    const tf = `translate3d(${tx.toFixed(1)}px,${(y + ty).toFixed(1)}px,0)${sc !== 1 ? ` scale(${sc.toFixed(3)})` : ""}`;
     if (st.tf[key] !== tf) {
       st.tf[key] = tf;
       el.style.transform = tf;
@@ -171,11 +171,21 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         let dx = 0;
         let c = cam;
         if (s.layer.startsWith("cloud") && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
+        let y = s.y;
+        let sc = 1;
+        if (s.hero) {
+          // the clouds: spread through the middle of the view at the hero
+          // camera, parting to the sides as the camera comes down
+          const p = REDUCE ? 1 : easeIO(seg(cam, M2.HERO, C0 - 60));
+          dx += (s.hero.x + (s.x - s.hero.x) * p - s.x) * k;
+          y = s.hero.y + (s.y - s.hero.y) * p;
+          sc = s.hero.s + (1 - s.hero.s) * p;
+        }
         if (s.layer === "palms" && cam < C0) {
           c = C0;
           dx = (s.x < WW / 2 ? -1 : 1) * slide * (s.w + 40) * k;
         }
-        place(s.key, s.depth, s.y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h);
+        place(s.key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc);
       }
       place("star", STAR_DEPTH, STAR.y, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH));
       place("summit", V2.summit.depth, V2.summit.y, cam, tx * tilt(V2.summit.depth), ty * tilt(V2.summit.depth));

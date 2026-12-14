@@ -491,7 +491,7 @@ html.world-home .film-grain { animation: none !important; }
 .lw-group.lw-away * { animation-play-state: paused !important; }
 
 /* ---------------------------------------------------------------- phone world v2 (PhoneWorldV2.jsx) */
-.m2-layer { will-change: transform; contain: layout style; }
+.m2-layer { will-change: transform; contain: layout style; transform-origin: 0 0; }
 .m2-stars { pointer-events: none; }
 /* the stars twinkle in two groups per depth, out of step (opacity only) */
 .m2-tw-a { animation: m2-tw 5.2s ease-in-out infinite; }

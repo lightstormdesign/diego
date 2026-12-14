@@ -195,7 +195,9 @@ Computers are unchanged.
   - It exports WebP at 1080 and 750 wide to `public/world-m2/`, plus `landing.jpg` and `landing-soft.jpg` for the reveal.
 - **World units:** 1080 wide, y down from the master's top.
   - Landing C0 = -103.5: the star is at (540, 364), which is (0.5, 0.2435) of the stage.
-  - Hero camera = C0 - 600 (the star, the sky and the mountain). Bottom = C0 + 320.
+  - Hero camera = C0 - 1450 (the lotus and star, the clouds through the middle, the mountain's tip at the bottom). Bottom = C0 + 320.
+- **Sky:** `M01b sky lotus.png` (the master's lotus geometry painted into the sky), scale 0.95 with its star on STAR; its sides are mirrored and its top 140 rows mirrored upward to fill the stage at the hero camera.
+- **Clouds:** each has a hero place (CLOUD_HERO in the script, `hero` in the JSON) through the middle of the view; they ease to their PLACE spots at the sides as the camera comes down to the landing, like Burnell's trees.
 - **Depths:**
 
   | Layer | Depth |
@@ -218,6 +220,6 @@ Computers are unchanged.
   2. At the swap the world wakes at once, and the camera drifts up into the sky (3.2s).
   3. Burnell's landing: as the drift ends, a pre-blurred still of the world at the hero camera (`world-m2/hero-soft.jpg`) and the veil (0.42) come in under the hero: Diego's mark out of a soft blur, the title, his five words, the short intro. The first scroll lifts the blur and the hero together.
   4. Scrolling (460svh) descends from wherever the drift is, to the bottom. A screen-space dark floor rises near the end, then the chapters.
-- **Code elements:** a stars canvas (DPR ≤ 2), the North Star (glow, rays, pulse), its sacred geometry (to come: docs/star-geometry/PROMPT.md), the summit glow, the aurora shimmer, waterfall flow strips with mist and spray (positions in the JSON), fireflies, and the plant and palm sway.
+- **Code elements:** a stars canvas (DPR ≤ 2), the North Star (glow, rays, pulse); its sacred geometry is painted into the sky layer (M01b), the summit glow, the aurora shimmer, waterfall flow strips with mist and spray (positions in the JSON), fireflies, and the plant and palm sway.
   - Everything is still under prefers-reduced-motion.
   - Off-screen layers are hidden and paused.
