@@ -187,7 +187,7 @@ Computers are unchanged.
 
 - **Pipeline:** `python3 scripts/process_mobile_world_v2.py [--stage key|align|grade|export|all]`.
   - It reads `assets/world-mobile-v2/source/` (never modified).
-  - It keys magenta (spill-ratio matte plus despill; violet is protected), white for the clouds, and luma for the aurora.
+  - It keys magenta (spill-ratio matte plus despill; violet is protected), white for the clouds, and luma for the aurora. The aurora's green-teal is then recoloured violet (`aurora_violet`) before the sky grade.
   - It splits the clouds into sprites (cloud-1 is the single cloud's twin and is not used).
   - It places every layer on the master and grades it in Lab:
     - Ground layers: mean/std transfer at 0.55, with capped shifts.
@@ -214,7 +214,7 @@ Computers are unchanged.
   | plants | 1.2 |
   | palms | 1.35 |
 
-  The palms are drawn behind the plants, as in the master. They never fade: like Burnell's trees, they slide out to the sides as the camera climbs above the landing (holding their height, since their painted tops are cut) and slide back in to close the frame at the landing.
+  The palms are drawn behind the plants, as in the master. They never fade or slide: above the landing they are pinned at the landing height (their painted tops are cut), so they frame the view from the very first frame, as Burnell's trees do.
 - **Flow on phones:**
   1. The flight and the rest are unchanged. The reveal paints the v2 landing.
   2. At the swap the world wakes at once, and the camera drifts up into the sky (3.2s).

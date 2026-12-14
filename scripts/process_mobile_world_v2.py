@@ -345,6 +345,23 @@ def ownership(cam, layers, H=int(STAGE_H)):
     return own
 
 
+def aurora_violet(im):
+    """The aurora as the palette has it (BUILD_PROMPT: aurora violet, a little
+    teal): M02b came painted green-teal, so its greens and cyans turn to
+    violet and lavender, keeping each streak's brightness and texture; its few
+    blues lean violet too. Alpha (its light) is untouched."""
+    arr = np.array(im)
+    hsv = cv2.cvtColor(np.ascontiguousarray(arr[..., :3]), cv2.COLOR_RGB2HSV).astype(np.float32)
+    h = hsv[..., 0] * 2  # degrees
+    g = (h >= 90) & (h < 235)  # greens, cyans, blues
+    nh = np.where(g, 268 + (h - 170) * 0.32, h)  # -> ~247 (blue-violet) .. ~290 (violet)
+    hsv[..., 0] = (nh % 360) / 2
+    hsv[..., 1] = np.where(g, hsv[..., 1] * 0.92, hsv[..., 1])
+    hsv[..., 2] = np.where(g, np.minimum(255, hsv[..., 2] * 1.08), hsv[..., 2])  # violet reads darker than green
+    arr[..., :3] = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2RGB)
+    return Image.fromarray(arr)
+
+
 def sky_grade(im):
     """The sky group's fixed calm grade: less magenta, a touch darker, deeper blue."""
     arr = np.array(im)
@@ -390,7 +407,7 @@ def stage_grade(layers):
             # the master's sky corners are palm fronds and its centre is the
             # star, so its statistics don't describe a sky: a fixed calm grade
             # (less magenta, a touch darker, deeper blue) instead
-            out.append((key, sky_grade(im), x, y, d))
+            out.append((key, sky_grade(aurora_violet(im) if key == "aurora" else im), x, y, d))
             print("grade %-9s (fixed sky grade)" % key)
             continue
         g = {"jaguar": "stream"}.get(key, key)
@@ -531,8 +548,8 @@ def stage_export(layers):
     # (Burnell's landing: blurred and dimmed under the emblem and the words)
     cam = C0 - HERO_UP
     # the palms as the page holds them above the landing (PhoneWorldV2.jsx):
-    # at the landing's height, slid out to the sides by 1 - easeIO(share of 900)
-    slide = 1 - (0.5 - 0.5 * np.cos(np.pi * min(1.0, max(0.0, (cam - (C0 - 900)) / 900))))
+    # in place, at the landing's height, framing the view from the first frame
+    slide = 0.0
     hl = []
     for key, im, x, y, d in layers:
         if key == "palms":

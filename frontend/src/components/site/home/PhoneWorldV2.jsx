@@ -36,7 +36,6 @@ const off = (cam, d) => C0 + (cam - C0) * d;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
 const easeIO = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
-const SLIDE_SPAN = 900; // units of camera over which the palms slide in, above the landing
 
 // seeded random (the same sky every visit)
 const rng = (seed) => () => {
@@ -162,11 +161,9 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     // cam: world units; T: seconds; tx, ty: the tilt (px, nearest layer); hero: geometry on
     frame({ cam, T, tx, ty, hero }) {
       const tilt = (d) => (REDUCE ? 0 : ((d - 0.12) / (1.35 - 0.12)));
-      // the palms frame the world as Burnell's trees do: solid, never faded.
-      // Above the landing they hold their height (their painted tops are cut)
-      // and slide out to the sides as the camera climbs; coming down, they
-      // slide in and close the frame at the landing. Below it, plain parallax.
-      const slide = REDUCE ? 0 : 1 - easeIO(seg(cam, C0 - SLIDE_SPAN, C0));
+      // the palms frame the world from the first frame: above the landing
+      // they hold their place on screen (their painted tops are cut, so they
+      // never ride down); below it, plain parallax
       for (const s of V2.sprites) {
         let dx = 0;
         let c = cam;
@@ -183,7 +180,6 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         }
         if (s.layer === "palms" && cam < C0) {
           c = C0;
-          dx = (s.x < WW / 2 ? -1 : 1) * slide * (s.w + 40) * k;
         }
         place(s.key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc);
       }
