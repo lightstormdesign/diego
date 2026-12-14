@@ -173,9 +173,10 @@ export const INTRO_MEDIA = {
     transitionFirst: "/diego-transition-mobile-first.webp",
     transitionDuration: 5.04,
     cutout: "/diego-portal-cutout-mobile.webp",
-    landing: "/diego-landing-mobile.jpg",
+    // the reveal paints the v2 world's landing composite (MOBILE_WORLD_V2.md)
+    landing: "/world-m2/landing.jpg",
     transitionLastSoft: "/diego-transition-mobile-last-soft.jpg",
-    landingSoft: "/diego-landing-mobile-soft.jpg",
+    landingSoft: "/world-m2/landing-soft.jpg",
   },
 };
 

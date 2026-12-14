@@ -1,0 +1,501 @@
+#!/usr/bin/env python3
+"""Diego's phone world v2: key, split, align, grade and export the layers.
+
+    python3 scripts/process_mobile_world_v2.py [--stage key|align|all]
+
+Reads assets/world-mobile-v2/source/ (never modified) and writes:
+  assets/world-mobile-v2/layers/      keyed + placed full-res PNGs, debug sheets
+  frontend/public/world-m2/           the web WebPs, at 1080 and 750 wide
+  frontend/src/data/worldMobileV2.json  each sprite's place, size and depth
+
+Re-runnable: every stage starts from the originals. See docs/MOBILE_WORLD_V2.md
+and docs/SCROLL_WORLD_PLAYBOOK.md (phone world v2).
+
+World space: 1080 units wide (the 9:16 phone stage's width), y down, with
+y = 0 at the top of the approved master (scaled to 1080 x 1919). The landing
+camera's view is the master framing moved up so the North Star sits at
+0.2435 of the stage height (MOBILE_TRANSITION.md).
+"""
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+from PIL import Image, ImageFilter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "assets", "world-mobile-v2", "source")
+OUT = os.path.join(ROOT, "assets", "world-mobile-v2", "layers")
+PUB = os.path.join(ROOT, "frontend", "public", "world-m2")
+DATA = os.path.join(ROOT, "frontend", "src", "data", "worldMobileV2.json")
+os.makedirs(OUT, exist_ok=True)
+os.makedirs(PUB, exist_ok=True)
+
+WW = 1080  # world width (units = px at the 1080 export)
+STAGE_H = WW * 16 / 9  # 1920
+STAR_FRAC = 0.2435
+
+
+def src(name):
+    return os.path.join(SRC, name)
+
+
+def load_rgb(name):
+    return np.array(Image.open(src(name)).convert("RGB")).astype(np.float32)
+
+
+# ---------------------------------------------------------------- keying
+def _fill_from(colors, w, radii=(2, 4, 8, 16, 32, 64)):
+    """Normalized convolution: spread the colours where w = 1 into the rest."""
+    out = colors.copy()
+    filled = w > 0.5
+    for r in radii:
+        if filled.all():
+            break
+        k = (0, 0)
+        num = cv2.GaussianBlur(colors * w[..., None], k, r)
+        den = cv2.GaussianBlur(w, k, r)[..., None]
+        est = num / np.maximum(den, 1e-6)
+        take = (~filled) & (den[..., 0] > 1e-3)
+        out[take] = est[take]
+        filled = filled | take
+    return out
+
+
+def key_magenta(rgb, band=7):
+    """Chroma-key a magenta background with despill.
+
+    Mixing is linear, so a pixel's magenta "spill" s = min(R, B) - G is
+    s = a*s_F + (1 - a)*s_M for a foreground colour F over the background M.
+    The background colour is measured (it drifts around #FF00FF). Pixels
+    nearly all spill are background; pixels with little (greens, golds, the
+    lupines' purple) are paint; for the rest, F is estimated from the solid
+    paint nearby, alpha solved from the spill, and the colour set to F (so no
+    magenta is left in any edge, pocket between leaves, glow or mist).
+    """
+    R, G, B = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    cand = (G < 60) & (R > 180) & (B > 180)
+    M = np.median(rgb[cand], axis=0)
+    sM = min(M[0], M[2]) - M[1]
+    spill = np.minimum(R, B) - G
+    ratio = spill / sM
+    bg = ratio > 0.9
+    near = cv2.dilate(bg.astype(np.uint8), np.ones((2 * band + 1, 2 * band + 1), np.uint8)) > 0
+    violet = B > R + 40  # true blue-violets (lupines, water, reflections)
+    unk = (~bg) & ((near & (ratio > 0.12)) | ((ratio > 0.3) & ~violet))
+    fg = ~bg & ~unk
+    clean = despill(rgb)
+    F = _fill_from(clean, fg.astype(np.float32))
+    sF = np.minimum(np.minimum(F[..., 0], F[..., 2]) - F[..., 1], sM * 0.5)
+    a = np.clip((sM - spill) / np.maximum(sM - sF, 1.0), 0, 1)
+    alpha = np.where(fg, 1.0, np.where(bg, 0.0, a))
+    col = np.where(fg[..., None], clean, F)
+    return np.dstack([col, alpha * 255]).clip(0, 255).astype(np.uint8), M
+
+
+def despill(col, t=8):
+    """The generator let the magenta bleed into the paint (pink rims on the
+    fronds, lilac between the trees). Pull R and B down by how far both sit
+    above G, except for true blue-violets (B well above R: the lupines, the
+    water, the lake's reflections), which keep their colour."""
+    R, G, B = col[..., 0], col[..., 1], col[..., 2]
+    m = np.minimum(R, B) - G
+    w = np.clip(1 - (B - R - 10) / 40, 0, 1)
+    k = w * np.maximum(0, m - t)
+    out = col.copy()
+    out[..., 0] = R - k
+    out[..., 2] = B - k
+    return out
+
+
+def key_black_luma(rgb):
+    """Aurora on black: luminance to alpha, unpremultiplied (blends as light)."""
+    a = rgb.max(-1) / 255.0
+    a = np.clip((a - 0.03) / 0.97, 0, 1)
+    col = np.where(a[..., None] > 1e-3, rgb / np.maximum(a[..., None], 1e-3), 0)
+    return np.dstack([col.clip(0, 255), a * 255]).astype(np.uint8)
+
+
+def clean_rgba(name):
+    """Clouds arrive with alpha; strip any white halo from the edge pixels."""
+    a = np.array(Image.open(src(name)).convert("RGBA")).astype(np.float32)
+    al = a[..., 3] / 255
+    solid = al > 0.98
+    F = _fill_from(a[..., :3], solid.astype(np.float32))
+    edge = (al > 0) & ~solid
+    a[..., :3] = np.where(edge[..., None], F, a[..., :3])
+    a[..., :3] *= (al > 0)[..., None]
+    return a.clip(0, 255).astype(np.uint8)
+
+
+MAGENTA = {
+    "ridges": "M03 far ridges.png",
+    "mountain": "M04 hero mountain.png",
+    "hills": "M05 mid hills.png",
+    "lake": "M06 waterfall hills and lake.png",
+    "stream": "M07 stream and rocks.png",
+    "jaguar": "M08 jaguar.png",
+    "plants": "M09 bottom plants.png",
+    "palms": "M10 frame palms.png",
+}
+
+
+def stage_key():
+    for key, f in MAGENTA.items():
+        rgba, M = key_magenta(load_rgb(f))
+        Image.fromarray(rgba).save(os.path.join(OUT, f"keyed-{key}.png"))
+        print("keyed", key, "bg", M.round(1).tolist())
+    Image.fromarray(key_black_luma(load_rgb("M02b aurora.png"))).save(os.path.join(OUT, "keyed-aurora.png"))
+    Image.fromarray(clean_rgba("M02a cloud single.png")).save(os.path.join(OUT, "keyed-cloud-single.png"))
+    five = clean_rgba("M02a clouds set of five.png")
+    Image.fromarray(five).save(os.path.join(OUT, "keyed-clouds-five.png"))
+    # the five clouds: connected components of the alpha, each kept whole
+    al = (five[..., 3] > 8).astype(np.uint8)
+    al = cv2.morphologyEx(al, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(al, 8)
+    big = sorted([i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 4000], key=lambda i: (stats[i, 1], stats[i, 0]))
+    print("clouds found", len(big))
+    pad = 12
+    for k, i in enumerate(big):
+        x, y, w, h = stats[i, 0], stats[i, 1], stats[i, 2], stats[i, 3]
+        x0, y0 = max(0, x - pad), max(0, y - pad)
+        x1, y1 = min(five.shape[1], x + w + pad), min(five.shape[0], y + h + pad)
+        part = five[y0:y1, x0:x1].copy()
+        # keep only this cloud (and its soft edge): zero alpha of other components
+        mine = cv2.dilate((lab[y0:y1, x0:x1] == i).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+        part[..., 3] = np.where(mine, part[..., 3], 0)
+        Image.fromarray(part).save(os.path.join(OUT, f"keyed-cloud-{k + 1}.png"))
+        print(" cloud", k + 1, (x, y, w, h))
+    single = clean_rgba("M02a cloud single.png")
+    ys, xs = np.where(single[..., 3] > 8)
+    Image.fromarray(single[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad]).save(os.path.join(OUT, "keyed-cloud-6.png"))
+
+
+# ---------------------------------------------------------------- placing
+# The camera (world units): cam is the world y at the top of the 9:16 stage.
+# Landing: the North Star (world 540, 364 in the master) at 0.2435 of the
+# stage. Hero: up in the sky. A layer of depth d sits at
+# screen y = world y - (C0 + (cam - C0) * d), so at the landing every layer
+# lines up as placed.
+STAR = (540.0, 364.0)
+C0 = STAR[1] - STAR_FRAC * STAGE_H  # -103.5
+HERO_UP = 1500.0  # the hero camera: this far above the landing
+S0 = WW / 1024.0  # the smallest scale that spans the width (1.0547)
+MARGIN = 24  # each side, for the phone's tilt
+
+# Placements: (keyed file, scale, x, y, depth). Feature-matched to the master
+# (SIFT + RANSAC: stream, mountain, lake, plants, hills) where the match held,
+# then scaled up to span the width around the matched feature; the rest by
+# eye. Every full-width layer spans x 0..1080 plus the margin. z order is the
+# list order (back to front).
+def S(k):
+    return S0 * k
+
+PLACE = [
+    # key        file             scale   x      y       depth
+    ("sky",       "sky",          1.85,  -96,  -1547,   0.12),  # moon at world ~(150, 30)
+    ("aurora",    "aurora",       1.15,  -14,   -424,   0.22),  # its open pocket round the star
+    ("cloud-4",   "cloud-4",      0.62,  640,   -650,   0.30),  # tall spiral, right, hero sky
+    ("cloud-3",   "cloud-3",      0.60,  -60,   -420,   0.28),  # long wisp, left, high
+    ("cloud-2",   "cloud-2",      0.62,  -20,    -30,   0.34),  # gold-tailed wisp, left
+    ("cloud-5",   "cloud-5",      0.55,  -70,    250,   0.40),  # spiral, left of the star
+    ("cloud-6",   "cloud-6",      0.50,  560,    230,   0.45),  # big spiral bank, right of the star
+    ("ridges",    "ridges",       S0,      0,    175,   0.50),
+    ("mountain",  "mountain",     S0,      0,     88,   0.62),
+    ("hills",     "hills",        S0,      0,    194,   0.75),
+    ("lake",      "lake",         S0,      0,    176,   0.88),
+    ("stream",    "stream",       S0,      0,    541,   1.00),
+    ("jaguar",    "jaguar",       0.13,  690,   1040,   1.00),
+    ("palms",     "palms",        S0,      0,   -110,   1.35),
+    ("plants",    "plants",       1.1732,  0,    214,   1.20),
+]
+WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
+
+
+def placed_rgba(key, file, scale):
+    if key == "sky":
+        im = Image.open(src("M01 sky backdrop (original with moon).png")).convert("RGBA")
+    else:
+        im = Image.open(os.path.join(OUT, f"keyed-{file}.png")).convert("RGBA")
+    w, h = round(im.width * scale), round(im.height * scale)
+    im = im.resize((w, h), Image.LANCZOS)
+    if key == "palms":
+        # its top is cut by the canvas: feather it, so as the camera climbs
+        # (and the palms drop away below) the canopy fades into the dark
+        a = np.array(im)
+        n = 220
+        ramp = np.linspace(0, 1, n) ** 1.6
+        a[:n, :, 3] = (a[:n, :, 3] * ramp[:, None]).astype(np.uint8)
+        im = Image.fromarray(a)
+    return im
+
+
+def render(cam, layers, H=int(STAGE_H), only=None):
+    """The stack at a camera (cam = world y of the stage top), 1080 x H."""
+    out = Image.new("RGBA", (WW, H), (3, 4, 10, 255))
+    for key, im, x, y, d in layers:
+        if only and key not in only:
+            continue
+        off = C0 + (cam - C0) * d
+        sy = round(y - off)
+        tmp = Image.new("RGBA", (WW, H), (0, 0, 0, 0))
+        tmp.paste(im, (round(x), sy), im)
+        out.alpha_composite(tmp)
+    return out
+
+
+def coverage_holes(cam, layers, H=int(STAGE_H)):
+    """Fraction of the stage not covered (alpha < 0.98) by the stack."""
+    acc = np.zeros((H, WW), np.float32)
+    for key, im, x, y, d in layers:
+        off = C0 + (cam - C0) * d
+        a = np.array(im)[..., 3].astype(np.float32) / 255
+        sy, sx = round(y - off), round(x)
+        y0, y1 = max(0, sy), min(H, sy + a.shape[0])
+        x0, x1 = max(0, sx), min(WW, sx + a.shape[1])
+        if y1 <= y0 or x1 <= x0:
+            continue
+        acc[y0:y1, x0:x1] = acc[y0:y1, x0:x1] + a[y0 - sy:y1 - sy, x0 - sx:x1 - sx] * (1 - acc[y0:y1, x0:x1])
+    return acc < 0.98
+
+
+def stage_align():
+    layers = []
+    for key, file, scale, x, y, d in PLACE:
+        layers.append((key, placed_rgba(key, file, scale), x, y, d))
+    land = render(C0, layers).convert("RGB")
+    land.save(os.path.join(OUT, "composite-landing.png"))
+    mast = Image.open(src("Diego mobile master v2.png")).convert("RGB").resize((WW, 1919), Image.LANCZOS)
+    m = Image.new("RGB", (WW, int(STAGE_H)), (3, 4, 10))
+    m.paste(mast, (0, round(-C0)))
+    cmp_ = Image.new("RGB", (WW * 2 + 20, int(STAGE_H)), (60, 60, 60))
+    cmp_.paste(land, (0, 0))
+    cmp_.paste(m, (WW + 20, 0))
+    cmp_.resize((cmp_.width // 3, cmp_.height // 3)).save(os.path.join(OUT, "compare-landing.jpg"), quality=86)
+    for name, cam in (("hero", C0 - HERO_UP), ("mid", C0 - HERO_UP / 2)):
+        render(cam, layers).convert("RGB").resize((360, 640)).save(os.path.join(OUT, f"composite-{name}.jpg"), quality=86)
+    # gaps: every camera from the hero to the bottom, in steps
+    print("gap scan (hole px per camera):")
+    worst = []
+    for cam in np.arange(C0 - HERO_UP, C0 + 601, 25):
+        holes = coverage_holes(cam, layers)
+        n = int(holes.sum())
+        if n:
+            ys, xs = np.where(holes)
+            worst.append((cam, n, int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())))
+    for w in worst[:40]:
+        print("  cam %.0f (landing %+.0f): %d px, rows %d-%d cols %d-%d" % (w[0], w[0] - C0, w[1], w[2], w[3], w[4], w[5]))
+    if not worst:
+        print("  none")
+    return layers
+
+
+# ---------------------------------------------------------------- grading
+GRADE_STRENGTH = 0.55
+SKY_GROUP = {"sky", "aurora", "cloud-2", "cloud-3", "cloud-4", "cloud-5", "cloud-6"}
+CLOUDS = {"cloud-2", "cloud-3", "cloud-4", "cloud-5", "cloud-6"}
+
+
+def _lab(rgb_u8):
+    return cv2.cvtColor(rgb_u8, cv2.COLOR_RGB2LAB).astype(np.float32)
+
+
+def ownership(cam, layers, H=int(STAGE_H)):
+    """For each layer, the stage pixels where it shows (its share > 0.8)."""
+    rem = np.ones((H, WW), np.float32)  # what's still uncovered, front to back
+    own = {}
+    for key, im, x, y, d in reversed(layers):
+        off = C0 + (cam - C0) * d
+        a = np.zeros((H, WW), np.float32)
+        arr = np.array(im)[..., 3].astype(np.float32) / 255
+        sy, sx = round(y - off), round(x)
+        y0, y1 = max(0, sy), min(H, sy + arr.shape[0])
+        x0, x1 = max(0, sx), min(WW, sx + arr.shape[1])
+        if y1 > y0 and x1 > x0:
+            a[y0:y1, x0:x1] = arr[y0 - sy:y1 - sy, x0 - sx:x1 - sx]
+        own[key] = a * rem
+        rem = rem * (1 - a)
+    return own
+
+
+def stage_grade(layers):
+    """Match each layer to its region of the master in Lab (mean/std, part
+    strength), so the stack reads as one calm moonlit painting."""
+    land = np.array(render(C0, layers).convert("RGB"))
+    mast = np.array(Image.open(src("Diego mobile master v2.png")).convert("RGB").resize((WW, 1919), Image.LANCZOS))
+    m = np.zeros_like(land)
+    top = round(-C0)
+    m[top:top + 1919] = mast[: int(STAGE_H) - top]
+    inside = np.zeros(land.shape[:2], bool)
+    inside[top:] = True
+    # the master's star, rays and geometry are code elements here: keep them
+    # out of the sky statistics
+    yy, xx = np.mgrid[: land.shape[0], :WW]
+    inside &= (yy - STAR[1] + C0) ** 2 + (xx - STAR[0]) ** 2 > 430 ** 2
+    own = ownership(C0, layers)
+    L_land, L_m = _lab(land), _lab(m)
+    groups = {k: [k] for k, *_ in layers}
+    groups["clouds"] = [k for k in CLOUDS]
+    stats = {}
+    for g, keys in groups.items():
+        if g in CLOUDS:
+            continue
+        w = sum(own[k] for k in keys)
+        sel = (w > 0.8) & inside
+        if sel.sum() < 2000:
+            continue
+        a, b = L_land[sel], L_m[sel]
+        stats[g] = (a.mean(0), a.std(0) + 1e-3, b.mean(0), b.std(0) + 1e-3, int(sel.sum()))
+    out = []
+    for key, im, x, y, d in layers:
+        if key in SKY_GROUP:
+            # the master's sky corners are palm fronds and its centre is the
+            # star, so its statistics don't describe a sky: a fixed calm grade
+            # (less magenta, a touch darker, deeper blue) instead
+            arr = np.array(im)
+            lab = _lab(np.ascontiguousarray(arr[..., :3]))
+            lab[..., 0] *= 0.92
+            lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.70
+            lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.95 - 3
+            arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+            out.append((key, Image.fromarray(arr), x, y, d))
+            print("grade %-9s (fixed sky grade)" % key)
+            continue
+        g = {"jaguar": "stream"}.get(key, key)
+        if g not in stats:
+            out.append((key, im, x, y, d))
+            print("grade", key, "(no region in the master: as painted)")
+            continue
+        mu_s, sd_s, mu_m, sd_m, n = stats[g]
+        ratio = np.clip(sd_m / sd_s, 0.6, 1.4)
+        arr = np.array(im)
+        lab = _lab(np.ascontiguousarray(arr[..., :3]))
+        shift = np.clip(mu_m - mu_s, [-15, -10, -14], [15, 10, 14])
+        new = (lab - mu_s) * ratio + mu_s + shift
+        lab = lab + GRADE_STRENGTH * (new - lab)
+        rgb = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+        arr[..., :3] = rgb
+        out.append((key, Image.fromarray(arr), x, y, d))
+        print("grade %-9s L %5.1f->%5.1f  a %5.1f->%5.1f  b %5.1f->%5.1f  (%d px)" % (key, mu_s[0], mu_m[0], mu_s[1], mu_m[1], mu_s[2], mu_m[2], n))
+    return out
+
+
+# ---------------------------------------------------------------- export
+WIDTHS = (1080, 750)
+Z = [k for k, *_ in PLACE]  # paint order, back to front
+BOTTOM_DOWN = 320.0  # the last camera: this far below the landing
+# the hero mountain's peak: keyed-mountain's top pixel (512, 415) placed at S0
+SUMMIT = (512 * 1.0546875, 88 + 415 * 1.0546875)
+# waterfall strips, measured on the landing composite (stage px at the landing
+# camera, x0 x1 y0 y1) and the layer that owns each; written in world units
+_FALLS_STAGE = [
+    ((155, 220, 935, 1100), "lake", True),  # the two side falls, with mist
+    ((850, 915, 945, 1105), "lake", True),
+    ((440, 460, 775, 880), "mountain", False),  # the mountain's thin falls
+    ((480, 500, 760, 860), "mountain", False),
+    ((240, 260, 835, 910), "mountain", False),
+    ((630, 660, 815, 990), "mountain", True),
+    ((690, 710, 775, 840), "mountain", False),
+    ((700, 712, 880, 950), "mountain", False),
+    ((550, 565, 905, 1000), "mountain", False),
+]
+FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) for k, _, _, _, _, dd in PLACE)[lay], "mist": mist}
+         for (a, b, c, d), lay, mist in _FALLS_STAGE]
+
+
+def _sprites(key, im, x, y):
+    """Crop a placed layer to what is visible in the 1080-wide world, and split
+    it where a wide empty band runs top to bottom (palms: two sides)."""
+    a = np.array(im)
+    x0 = max(0, -round(x))
+    x1 = min(a.shape[1], WW - round(x))
+    a = a[:, x0:x1]
+    ox = round(x) + x0
+    al = a[..., 3]
+    cols = (al > 3).any(0)
+    rows = (al > 3).any(1)
+    if not rows.any():
+        return []
+    r0, r1 = np.where(rows)[0][[0, -1]]
+    parts = []
+    xs = np.where(cols)[0]
+    gaps = np.where(np.diff(xs) > 160)[0]
+    bounds = [xs[0]] + [v for g in gaps for v in (xs[g] + 1, xs[g + 1])] + [xs[-1] + 1]
+    for i in range(0, len(bounds), 2):
+        c0, c1 = bounds[i], bounds[i + 1]
+        sub = a[r0 : r1 + 1, c0:c1]
+        rr = np.where((sub[..., 3] > 3).any(1))[0]
+        sub = sub[rr[0] : rr[-1] + 1]
+        parts.append((Image.fromarray(sub), ox + c0, round(y) + r0 + rr[0]))
+    return parts
+
+
+def stage_export(layers):
+    """WebP sprites at each width, the layout JSON and the reveal stills."""
+    for f in os.listdir(PUB):
+        if f.endswith(".webp") or f.endswith(".jpg"):
+            os.remove(os.path.join(PUB, f))
+    sprites, total = [], {w: 0 for w in WIDTHS}
+    for key, im, x, y, d in layers:
+        for i, (sub, sx, sy) in enumerate(_sprites(key, im, x, y)):
+            name = key if i == 0 else f"{key}-{i + 1}"
+            opaque = key == "sky"
+            for w in WIDTHS:
+                f = w / WW
+                out = sub.resize((max(1, round(sub.width * f)), max(1, round(sub.height * f))), Image.LANCZOS)
+                path = os.path.join(PUB, f"{name}-{w}.webp")
+                if opaque:
+                    out.convert("RGB").save(path, quality=82, method=6)
+                else:
+                    out.save(path, quality=85, method=6, exact=False)
+                total[w] += os.path.getsize(path)
+            print("  %-12s %5d x %-5d at (%5d, %5d) depth %.2f  %4d KB / %4d KB" % (
+                name, sub.width, sub.height, sx, sy, d,
+                os.path.getsize(os.path.join(PUB, f"{name}-1080.webp")) // 1024,
+                os.path.getsize(os.path.join(PUB, f"{name}-750.webp")) // 1024))
+            sprites.append({"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d})
+    for w in WIDTHS:
+        print("  total at %d: %d KB" % (w, total[w] // 1024))
+    # the reveal stills: the landing composite, sharp and soft, as the stage
+    land = render(C0, layers).convert("RGB")
+    land.save(os.path.join(PUB, "landing.jpg"), quality=84, optimize=True, progressive=True)
+    land.resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9)).save(
+        os.path.join(PUB, "landing-soft.jpg"), quality=78, optimize=True)
+    print("  landing.jpg %d KB, landing-soft.jpg %d KB" % (
+        os.path.getsize(os.path.join(PUB, "landing.jpg")) // 1024, os.path.getsize(os.path.join(PUB, "landing-soft.jpg")) // 1024))
+    data = {
+        "_note": "Written by scripts/process_mobile_world_v2.py. World units: 1080 wide, y down from the master's top.",
+        "world": {"w": WW, "stageH": STAGE_H},
+        "star": {"x": STAR[0], "y": STAR[1], "frac": STAR_FRAC},
+        "camera": {"landing": C0, "hero": C0 - HERO_UP, "bottom": C0 + BOTTOM_DOWN},
+        "summit": {"x": SUMMIT[0], "y": SUMMIT[1], "depth": 0.62},
+        "falls": FALLS,
+        "widths": list(WIDTHS),
+        "sprites": sprites,
+    }
+    with open(DATA, "w") as fh:
+        json.dump(data, fh, indent=1)
+    print("wrote", os.path.relpath(DATA, ROOT))
+
+
+if __name__ == "__main__":
+    stage = sys.argv[sys.argv.index("--stage") + 1] if "--stage" in sys.argv else "all"
+    if stage in ("key", "all"):
+        stage_key()
+    if stage in ("align", "grade", "export", "all"):
+        layers = stage_align()
+    if stage in ("grade", "export", "all"):
+        graded = stage_grade(layers)
+    if stage in ("export", "all"):
+        stage_export(graded)
+    if stage in ("grade", "all"):
+        land = render(C0, graded).convert("RGB")
+        land.save(os.path.join(OUT, "composite-landing-graded.png"))
+        mast = Image.open(src("Diego mobile master v2.png")).convert("RGB").resize((WW, 1919), Image.LANCZOS)
+        m = Image.new("RGB", (WW, int(STAGE_H)), (3, 4, 10))
+        m.paste(mast, (0, round(-C0)))
+        cmp_ = Image.new("RGB", (WW * 2 + 20, int(STAGE_H)), (60, 60, 60))
+        cmp_.paste(land, (0, 0))
+        cmp_.paste(m, (WW + 20, 0))
+        cmp_.resize((cmp_.width // 3, cmp_.height // 3)).save(os.path.join(OUT, "compare-graded.jpg"), quality=86)

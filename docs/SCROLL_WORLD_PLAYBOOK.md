@@ -178,3 +178,46 @@ and the swap stays seamless. To change it, edit `GRADE` and re-run the script.
   - Use them to compare variants, then check on real phones.
 - A/B showed the living elements are the main cost. Remove twinkles or mist first if a
   real Android phone stutters.
+
+## 8. Phone world v2 (docs/MOBILE_WORLD_V2.md)
+
+Phones (touch, portrait) no longer use WORLD's layers. They get their own world:
+`components/site/home/PhoneWorldV2.jsx`, laid out by `src/data/worldMobileV2.json`.
+Computers are unchanged.
+
+- **Pipeline:** `python3 scripts/process_mobile_world_v2.py [--stage key|align|grade|export|all]`.
+  - It reads `assets/world-mobile-v2/source/` (never modified).
+  - It keys magenta (spill-ratio matte plus despill; violet is protected), white for the clouds, and luma for the aurora.
+  - It splits the clouds into sprites (cloud-1 is the single cloud's twin and is not used).
+  - It places every layer on the master and grades it in Lab:
+    - Ground layers: mean/std transfer at 0.55, with capped shifts.
+    - Sky group: one fixed calm grade, because the master's sky corners are palms.
+  - It exports WebP at 1080 and 750 wide to `public/world-m2/`, plus `landing.jpg` and `landing-soft.jpg` for the reveal.
+- **World units:** 1080 wide, y down from the master's top.
+  - Landing C0 = -103.5: the star is at (540, 364), which is (0.5, 0.2435) of the stage.
+  - Hero camera = C0 - 1500. Bottom = C0 + 320.
+- **Depths:**
+
+  | Layer | Depth |
+  |---|---|
+  | sky | .12 |
+  | code stars | .10 / .18 / .26 |
+  | aurora | .22 |
+  | clouds | .28 to .45 |
+  | ridges | .50 |
+  | mountain | .62 |
+  | hills | .75 |
+  | lake | .88 |
+  | stream + jaguar | 1.0 |
+  | plants | 1.2 |
+  | palms | 1.35 |
+
+  The palms are drawn behind the plants, as in the master. They fade out as the camera climbs, because their painted tops are cut.
+- **Flow on phones:**
+  1. The flight and the rest are unchanged. The reveal paints the v2 landing.
+  2. At the swap the world wakes at once, and the camera drifts up into the sky (4.6s).
+  3. The hero fades in on the way up. The code North Star's sacred geometry draws in with it, and the hero's mark image is hidden.
+  4. Scrolling (460svh) descends from wherever the drift is, to the bottom. A screen-space dark floor rises near the end, then the chapters.
+- **Code elements:** a stars canvas (DPR ≤ 2), the North Star (glow, rays, pulse), the SVG geometry (draws in, counter-rotates, pulses), the summit glow, the aurora shimmer, waterfall flow strips with mist and spray (positions in the JSON), fireflies, and the plant and palm sway.
+  - Everything is still under prefers-reduced-motion.
+  - Off-screen layers are hidden and paused.

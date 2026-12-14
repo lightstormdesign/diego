@@ -37,3 +37,7 @@ credentials.json
 # Cloudflare local dev
 .wrangler/
 .dev.vars
+
+# Phone world v2: keyed/placed intermediates (re-made by scripts/process_mobile_world_v2.py)
+assets/world-mobile-v2/layers/
+docs/mobile-v2-test/*.mp4

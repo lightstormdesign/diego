@@ -1,0 +1,246 @@
+{
+ "_note": "Written by scripts/process_mobile_world_v2.py. World units: 1080 wide, y down from the master's top.",
+ "world": {
+  "w": 1080,
+  "stageH": 1920.0
+ },
+ "star": {
+  "x": 540.0,
+  "y": 364.0,
+  "frac": 0.2435
+ },
+ "camera": {
+  "landing": -103.51999999999998,
+  "hero": -1603.52,
+  "bottom": 216.48000000000002
+ },
+ "summit": {
+  "x": 540.0,
+  "y": 525.6953125,
+  "depth": 0.62
+ },
+ "falls": [
+  {
+   "x0": 155,
+   "x1": 220,
+   "y0": 831.48,
+   "y1": 996.48,
+   "depth": 0.88,
+   "mist": true
+  },
+  {
+   "x0": 850,
+   "x1": 915,
+   "y0": 841.48,
+   "y1": 1001.48,
+   "depth": 0.88,
+   "mist": true
+  },
+  {
+   "x0": 440,
+   "x1": 460,
+   "y0": 671.48,
+   "y1": 776.48,
+   "depth": 0.62,
+   "mist": false
+  },
+  {
+   "x0": 480,
+   "x1": 500,
+   "y0": 656.48,
+   "y1": 756.48,
+   "depth": 0.62,
+   "mist": false
+  },
+  {
+   "x0": 240,
+   "x1": 260,
+   "y0": 731.48,
+   "y1": 806.48,
+   "depth": 0.62,
+   "mist": false
+  },
+  {
+   "x0": 630,
+   "x1": 660,
+   "y0": 711.48,
+   "y1": 886.48,
+   "depth": 0.62,
+   "mist": true
+  },
+  {
+   "x0": 690,
+   "x1": 710,
+   "y0": 671.48,
+   "y1": 736.48,
+   "depth": 0.62,
+   "mist": false
+  },
+  {
+   "x0": 700,
+   "x1": 712,
+   "y0": 776.48,
+   "y1": 846.48,
+   "depth": 0.62,
+   "mist": false
+  },
+  {
+   "x0": 550,
+   "x1": 565,
+   "y0": 801.48,
+   "y1": 896.48,
+   "depth": 0.62,
+   "mist": false
+  }
+ ],
+ "widths": [
+  1080,
+  750
+ ],
+ "sprites": [
+  {
+   "key": "sky",
+   "layer": "sky",
+   "x": 0,
+   "y": -1547,
+   "w": 1080,
+   "h": 2842,
+   "depth": 0.12
+  },
+  {
+   "key": "aurora",
+   "layer": "aurora",
+   "x": 0,
+   "y": -424,
+   "w": 1080,
+   "h": 1644,
+   "depth": 0.22
+  },
+  {
+   "key": "cloud-4",
+   "layer": "cloud-4",
+   "x": 647,
+   "y": -644,
+   "w": 360,
+   "h": 291,
+   "depth": 0.3
+  },
+  {
+   "key": "cloud-3",
+   "layer": "cloud-3",
+   "x": 0,
+   "y": -415,
+   "w": 552,
+   "h": 149,
+   "depth": 0.28
+  },
+  {
+   "key": "cloud-2",
+   "layer": "cloud-2",
+   "x": 0,
+   "y": -23,
+   "w": 277,
+   "h": 82,
+   "depth": 0.34
+  },
+  {
+   "key": "cloud-5",
+   "layer": "cloud-5",
+   "x": 0,
+   "y": 255,
+   "w": 337,
+   "h": 212,
+   "depth": 0.4
+  },
+  {
+   "key": "cloud-6",
+   "layer": "cloud-6",
+   "x": 566,
+   "y": 248,
+   "w": 514,
+   "h": 336,
+   "depth": 0.45
+  },
+  {
+   "key": "ridges",
+   "layer": "ridges",
+   "x": 0,
+   "y": 175,
+   "w": 1080,
+   "h": 1620,
+   "depth": 0.5
+  },
+  {
+   "key": "mountain",
+   "layer": "mountain",
+   "x": 0,
+   "y": 88,
+   "w": 1080,
+   "h": 1620,
+   "depth": 0.62
+  },
+  {
+   "key": "hills",
+   "layer": "hills",
+   "x": 0,
+   "y": 194,
+   "w": 1080,
+   "h": 1620,
+   "depth": 0.75
+  },
+  {
+   "key": "lake",
+   "layer": "lake",
+   "x": 0,
+   "y": 683,
+   "w": 1080,
+   "h": 1113,
+   "depth": 0.88
+  },
+  {
+   "key": "stream",
+   "layer": "stream",
+   "x": 0,
+   "y": 541,
+   "w": 1080,
+   "h": 1620,
+   "depth": 1.0
+  },
+  {
+   "key": "jaguar",
+   "layer": "jaguar",
+   "x": 716,
+   "y": 1061,
+   "w": 144,
+   "h": 95,
+   "depth": 1.0
+  },
+  {
+   "key": "palms",
+   "layer": "palms",
+   "x": 0,
+   "y": -93,
+   "w": 371,
+   "h": 1603,
+   "depth": 1.35
+  },
+  {
+   "key": "palms-2",
+   "layer": "palms",
+   "x": 711,
+   "y": -93,
+   "w": 369,
+   "h": 1603,
+   "depth": 1.35
+  },
+  {
+   "key": "plants",
+   "layer": "plants",
+   "x": 0,
+   "y": 1073,
+   "w": 1080,
+   "h": 943,
+   "depth": 1.2
+  }
+ ]
+}

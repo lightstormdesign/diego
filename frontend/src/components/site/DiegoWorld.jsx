@@ -8,6 +8,7 @@ import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_T
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
+import { M2, PhoneWorldV2 } from "@/components/site/home/PhoneWorldV2";
 
 // Diego's Home: the portal, the flight into his world, the landing at the
 // North Star, and the descent into his story (down only, never up first). One timeline, a pure function
@@ -53,6 +54,13 @@ const PHONE_ASSETS = typeof window !== "undefined" && Math.min(window.screen.wid
 const NO_H264 = typeof document !== "undefined" && !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
 
 const DESCENT_SVH = 300; // scroll distance of the descent
+// phones (world v2, docs/MOBILE_WORLD_V2.md): after the swap the camera drifts
+// up from the landing into the night sky, where the hero is read; the descent
+// runs from there down past the star, the mountain and the lake to the plants
+const DESCENT_SVH_PHONE = 460;
+const DRIFT_FROM = 0.5; // s after the swap
+const DRIFT_S = 4.6;
+const HERO_AT_PHONE = 1.4; // s after the swap: the hero fades in on the way up
 const SCROLL_EASE = 5; // per second: ys += (target - ys)(1 - e^(-dt*5))
 const DIM = 0.6; // the rest's veil: the forest and the painting at 40%
 const WAKE_S = 1.4; // the first scroll: veil off, soft painting off the sharp world
@@ -226,6 +234,7 @@ export const DiegoWorld = () => {
   const layerRefs = useRef({});
   const layerImgRefs = useRef({});
   const living = useRef({});
+  const v2Ref = useRef(null); // phones: the v2 world's frame()
   const loopRef = useRef(null);
   const flightRef = useRef(null);
   const cutoutRef = useRef(null);
@@ -279,7 +288,7 @@ export const DiegoWorld = () => {
     test: null,
   }).current;
 
-  const total = WORLD.layers.length + 2; // + the jaguar's two copies
+  const total = WORLD.layers.length + 2; // + the jaguar's two copies (phones: M2.count)
   const portrait = lay.portrait;
   const { M: media } = kit(lay);
 
@@ -413,7 +422,7 @@ export const DiegoWorld = () => {
 
   // ---- the world's water (once its layers are in)
   useEffect(() => {
-    if (!loadLayers) return;
+    if (!loadLayers || layRef.current.phone) return undefined; // phones: v2 has its own water
     const fx = new WaterFX({ refs: living, layerImgs: layerImgRefs.current, phone: PHONE_ASSETS });
     S.water = fx;
     fx.init();
@@ -574,7 +583,7 @@ export const DiegoWorld = () => {
       raf = requestAnimationFrame(frame);
       const L = layRef.current;
       const { P: TIM, FLIGHT_END, REVEAL_END } = kit(L);
-      const C0 = L.cam.landing;
+      const C0 = L.phone ? M2.C0 : L.cam.landing;
       const now = nowMs / 1000;
       const dts = Math.min(0.1, (nowMs - last) / 1000);
       last = nowMs;
@@ -657,7 +666,7 @@ export const DiegoWorld = () => {
         if (t > 0) {
           setDim(DIM * ease(seg(ft, TIM.dimFrom, TIM.dimTo)));
           if (flightSoftRef.current) flightSoftRef.current.style.opacity = String(ease(seg(ft, TIM.softFrom, TIM.softTo)));
-          if (!S.heroShown && ft >= TIM.heroAt) {
+          if (!S.heroShown && !L.phone && ft >= TIM.heroAt) {
             S.heroShown = true;
             setHeroOn(true);
           }
@@ -683,7 +692,7 @@ export const DiegoWorld = () => {
         }
         // the swap: the world's layers are in place under the soft painting
         // once they're in (12.4s; phones 10.2s)
-        const ready = S.layersIn >= total;
+        const ready = S.layersIn >= (L.phone ? M2.count : total);
         if (ft >= REVEAL_END - 0.001 && t > 0) {
           if (!S.layersAsked) {
             S.layersAsked = nowMs;
@@ -692,6 +701,8 @@ export const DiegoWorld = () => {
           if (ready || nowMs - S.layersAsked > LAYERS_WAIT_MS) {
             swapped = true;
             S.swapAt = now;
+            // phones wake at once: the camera drifts up into the sky
+            if (L.phone) S.wakeAt = now;
             S.ys = 0;
             setPhase("world");
           }
@@ -727,17 +738,19 @@ export const DiegoWorld = () => {
       }
       // the camera: at the landing, then down as you scroll
       const unitsTall = L.H / L.world.k;
-      // phones: measured (the dark floor, no gaps); otherwise never past the painting
-      const camBottom = L.phone ? L.cam.bottom : Math.min(L.cam.bottom, Math.max(C0 + 150, WORLD.canvasH - 0.8 * unitsTall));
-      const descentPx = (DESCENT_SVH / 100) * L.H;
+      // phones (v2): measured (the dark floor, no gaps); otherwise never past the painting
+      const camBottom = L.phone ? M2.BOTTOM : Math.min(L.cam.bottom, Math.max(C0 + 150, WORLD.canvasH - 0.8 * unitsTall));
+      const descentPx = ((L.phone ? DESCENT_SVH_PHONE : DESCENT_SVH) / 100) * L.H;
+      // phones: the drift up into the sky (the descent starts from wherever it is)
+      const camTop = L.phone ? C0 + (M2.HERO - C0) * (REDUCE ? 1 : ease(seg(ws, DRIFT_FROM, DRIFT_FROM + DRIFT_S))) : C0;
       let cam;
       let rq = 0; // the descent's progress (eased), 0 until the world is free
-      if (!S.heroShown && ws >= (REDUCE ? 0 : 0.3)) {
+      if (!S.heroShown && ws >= (REDUCE ? 0 : L.phone ? HERO_AT_PHONE : 0.3)) {
         S.heroShown = true;
         setHeroOn(true);
       }
       if (ws < freeAt) {
-        cam = C0;
+        cam = camTop;
       } else {
         if (!S.freeAt) {
           S.freeAt = nowMs;
@@ -753,7 +766,7 @@ export const DiegoWorld = () => {
         if (Math.abs(target - S.ys) < 0.3) S.ys = target;
         const q = clamp01(S.ys / descentPx);
         rq = ramp(q);
-        cam = C0 + (camBottom - C0) * rq;
+        cam = camTop + (camBottom - camTop) * rq;
         // the hero leaves as the descent begins; Scroll to explore with it
         const off = S.ys > L.H * 0.06;
         if (off !== S.heroOff) {
@@ -790,6 +803,18 @@ export const DiegoWorld = () => {
       const ty = DESKTOP ? S.mouse.y : phoneTilt.current.y;
       S.tiltX += (tx - S.tiltX) * TILT_EASE;
       S.tiltY += (ty - S.tiltY) * TILT_EASE;
+      if (L.phone) {
+        // the v2 world draws itself (layers and code elements)
+        v2Ref.current?.frame({
+          cam,
+          T,
+          tx: REDUCE ? 0 : -S.tiltX * TILT_X * L.W * ov,
+          ty: REDUCE ? 0 : -S.tiltY * TILT_Y * L.H * ov,
+          hero: S.heroShown,
+        });
+        setFlies(1 - seg(ws, 1.0, 3.5), (C0 - cam) * (L.stageW / M2.data.world.w));
+        return;
+      }
       const k = L.world.k;
       for (const Ly of WORLD.layers) {
         const el = layerRefs.current[Ly.key];
@@ -892,7 +917,8 @@ export const DiegoWorld = () => {
 
       {/* the painted world (shown at the swap) */}
       <div ref={worldRef} aria-hidden className="pointer-events-none absolute inset-0 origin-top-left" style={{ opacity: 0, willChange: phase === "world" ? "transform, opacity" : undefined }}>
-        {WORLD.layers.map((Ly) => (
+        {lay.phone && <PhoneWorldV2 ref={v2Ref} lay={lay} load={loadLayers} onLoad={onLayerLoad} />}
+        {!lay.phone && WORLD.layers.map((Ly) => (
           <div
             key={Ly.key}
             ref={(el) => (layerRefs.current[Ly.key] = el)}
@@ -953,7 +979,7 @@ export const DiegoWorld = () => {
       <div ref={dimRef} aria-hidden className="pointer-events-none absolute inset-0 bg-[#03040a]" style={{ opacity: 0, visibility: "hidden" }} />
 
       {/* the hero (fades in as the flight darkens) */}
-      <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""}`} aria-hidden={!heroOn}>
+      <div ref={heroRef} className={`world-hero pointer-events-none absolute inset-0 ${heroOn ? "on" : ""} ${lay.phone ? "v2" : ""}`} aria-hidden={!heroOn}>
         <div className="hero-col absolute left-1/2 top-[56%] flex w-[min(90%,44rem)] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
           <NorthStarMarkImage className="hero-mark w-[clamp(6.5rem,13vw,9.5rem)]" />
           <p className="hero-summary font-display mt-6 text-[clamp(1.25rem,2.3vw,1.85rem)] leading-snug tracking-[0.04em] text-[var(--sm-white)] text-legible">{HERO_SUMMARY}</p>
@@ -978,7 +1004,7 @@ export const DiegoWorld = () => {
           <div aria-hidden style={{ height: "100%" }} />
         ) : (
           <div className="relative">
-            <div aria-hidden style={{ height: `${DESCENT_SVH}svh` }} className="descent-track" />
+            <div aria-hidden style={{ height: `${lay.phone ? DESCENT_SVH_PHONE : DESCENT_SVH}svh` }} className="descent-track" />
             <section aria-label={`${ARTIST_NAME}'s story`}>
               {CHAPTERS.map((s, i) => (
                 <div key={s.id} ref={(el) => (chapterRefs.current[i] = el)} className="world-chapter relative flex h-[100svh] items-center justify-center" style={{ opacity: 0 }}>
