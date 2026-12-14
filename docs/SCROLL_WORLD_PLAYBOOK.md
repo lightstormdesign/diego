@@ -212,12 +212,12 @@ Computers are unchanged.
   | plants | 1.2 |
   | palms | 1.35 |
 
-  The palms are drawn behind the plants, as in the master. They fade out as the camera climbs, because their painted tops are cut.
+  The palms are drawn behind the plants, as in the master. They never fade: like Burnell's trees, they slide out to the sides as the camera climbs above the landing (holding their height, since their painted tops are cut) and slide back in to close the frame at the landing.
 - **Flow on phones:**
   1. The flight and the rest are unchanged. The reveal paints the v2 landing.
   2. At the swap the world wakes at once, and the camera drifts up into the sky (4.6s).
-  3. The hero fades in on the way up. The code North Star's sacred geometry draws in with it, and the hero's mark image is hidden.
+  3. The hero fades in on the way up. The North Star's halo of painted cloud curls fades in with it, and the hero's mark image is hidden.
   4. Scrolling (460svh) descends from wherever the drift is, to the bottom. A screen-space dark floor rises near the end, then the chapters.
-- **Code elements:** a stars canvas (DPR ≤ 2), the North Star (glow, rays, pulse), the SVG geometry (draws in, counter-rotates, pulses), the summit glow, the aurora shimmer, waterfall flow strips with mist and spray (positions in the JSON), fireflies, and the plant and palm sway.
+- **Code elements:** a stars canvas (DPR ≤ 2), the North Star (glow, rays, pulse), its halo (five copies of one painted curl cut from cloud-3, turning slowly), the summit glow, the aurora shimmer, waterfall flow strips with mist and spray (positions in the JSON), fireflies, and the plant and palm sway.
   - Everything is still under prefers-reduced-motion.
   - Off-screen layers are hidden and paused.

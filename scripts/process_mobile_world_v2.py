@@ -383,6 +383,7 @@ def stage_grade(layers):
 
 # ---------------------------------------------------------------- export
 WIDTHS = (1080, 750)
+HALO_CURL_SRC = (455, 64, 1032, 238)  # the curl in keyed-cloud-3 (source px)
 Z = [k for k, *_ in PLACE]  # paint order, back to front
 BOTTOM_DOWN = 320.0  # the last camera: this far below the landing
 # the hero mountain's peak: keyed-mountain's top pixel (512, 415) placed at S0
@@ -457,6 +458,18 @@ def stage_export(layers):
             sprites.append({"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d})
     for w in WIDTHS:
         print("  total at %d: %d KB" % (w, total[w] // 1024))
+    # the star's halo: one painted curl (cloud-3's spiral and its tail, graded
+    # with the sky), repeated round the star in code
+    c3 = dict((k_, im_) for k_, im_, *_ in layers)["cloud-3"]
+    sc3 = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)["cloud-3"]
+    box = tuple(round(v * sc3) for v in HALO_CURL_SRC)
+    curl = c3.crop(box)
+    for w in WIDTHS:
+        f = w / WW
+        curl.resize((round(curl.width * f), round(curl.height * f)), Image.LANCZOS).save(
+            os.path.join(PUB, f"halo-curl-{w}.webp"), quality=86, method=6, exact=False)
+    halo = {"w": curl.width, "h": curl.height}
+    print("  halo-curl     %5d x %-5d" % (curl.width, curl.height))
     # the reveal stills: the landing composite, sharp and soft, as the stage
     land = render(C0, layers).convert("RGB")
     land.save(os.path.join(PUB, "landing.jpg"), quality=84, optimize=True, progressive=True)
@@ -471,6 +484,7 @@ def stage_export(layers):
         "camera": {"landing": C0, "hero": C0 - HERO_UP, "bottom": C0 + BOTTOM_DOWN},
         "summit": {"x": SUMMIT[0], "y": SUMMIT[1], "depth": 0.62},
         "falls": FALLS,
+        "halo": halo,
         "widths": list(WIDTHS),
         "sprites": sprites,
     }

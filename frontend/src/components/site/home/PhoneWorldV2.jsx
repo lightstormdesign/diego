@@ -13,7 +13,7 @@
 // The painted layers are WebPs; the rest is code, drawn by the same frame
 // loop (transform and opacity writes only): the stars (a canvas, three
 // depths, crisp at any DPR), the North Star (glow, rays, pulse) and its
-// sacred geometry (SVG, drawn in with the hero), the summit glow, the aurora's
+// halo of cloud curls (SVG, drawn in with the hero), the summit glow, the aurora's
 // shimmer, the waterfalls' flow and mist, the fireflies, the sway of the
 // plants and palms. prefers-reduced-motion: all of it still.
 import { Fragment, forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
@@ -35,6 +35,8 @@ const STAR_DEPTH = 0.12; // the sky's
 const off = (cam, d) => C0 + (cam - C0) * d;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
+const easeIO = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+const SLIDE_SPAN = 900; // units of camera over which the palms slide in, above the landing
 
 // seeded random (the same sky every visit)
 const rng = (seed) => () => {
@@ -84,89 +86,31 @@ const makeStars = () => {
   return out;
 };
 
-// Diego's North Star mark, as fine gold sacred geometry (utils/markSvg.js's
-// rings, rays and points), centred on the star, ~300 units across
-const geoPaths = (() => {
-  const P = (r, a) => [r * Math.sin(a), -r * Math.cos(a)];
-  const f = (v) => v.toFixed(1);
-  const lines = [];
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2;
-    const long = i % 4 === 0;
-    const mid = i % 2 === 0;
-    const [x0, y0] = P(long ? 70 : mid ? 96 : 112, a);
-    const [x1, y1] = P(long ? 300 : mid ? 214 : 176, a);
-    lines.push({ d: `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`, o: long ? 0.8 : mid ? 0.5 : 0.32 });
-  }
-  // the eight-point star's outline (four long points, four short)
-  let star = "";
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const r = i % 2 ? 30 : i % 4 === 0 ? 204 : 126;
-    const [x, y] = P(r, a);
-    star += `${i ? "L" : "M"}${f(x)} ${f(y)}`;
-  }
-  star += "Z";
-  // seed of life: six petals round the heart, then twelve on a wider ring
-  const petals = [];
-  for (let i = 0; i < 6; i++) {
-    const [x, y] = P(58, (i / 6) * Math.PI * 2);
-    petals.push({ cx: x, cy: y, r: 58 });
-  }
-  const lotus = [];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const [x0, y0] = P(124, a - Math.PI / 12);
-    const [x1, y1] = P(124, a + Math.PI / 12);
-    const [cx, cy] = P(206, a);
-    lotus.push(`M${f(x0)} ${f(y0)}Q${f(cx)} ${f(cy)} ${f(x1)} ${f(y1)}`);
-  }
-  return { lines, star, petals, lotus: lotus.join("") };
-})();
+// The halo round the North Star, painted like the clouds: one painted curl
+// (cloud-3's spiral and its tail) repeated round the star, each laid along
+// the ring, chasing the next. One box, turned slowly as a whole (composited).
+const HALO_N = 5;
+const HALO_R = 196; // units from the star to each curl's middle
+const HALO_SCALE = 0.72; // of the curl as painted in the sky
 
-const SW = 2.2; // the stage shows the geometry at ~0.45 scale: lines ~1px
-// Two SVGs, each turned as a whole by its own box (a composited transform: the
-// lines are drawn once, never repainted while they turn): the rings and petals
-// one way, the star and its rays the other.
-const GEO_DEFS = (id) => (
-  <defs>
-    <radialGradient id={id} cx="0" cy="0" r="320" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stopColor="#fff6e2" />
-      <stop offset="0.5" stopColor="#f3d28b" />
-      <stop offset="1" stopColor="#c99a4e" />
-    </radialGradient>
-  </defs>
-);
-const SacredGeometry = () => (
-  <>
+const StarHalo = ({ src, k }) => {
+  const w = V2.halo.w * HALO_SCALE * k;
+  const h = V2.halo.h * HALO_SCALE * k;
+  return (
     <div className="m2-geo-part m2-geo-spin">
-      <svg viewBox="-320 -320 640 640" className="m2-geo-svg" aria-hidden>
-        {GEO_DEFS("m2-gold-a")}
-        <g fill="none" stroke="url(#m2-gold-a)" strokeLinecap="round">
-          <circle className="m2-draw" pathLength="1" r="292" strokeWidth={1.1 * SW} opacity="0.75" />
-          <circle className="m2-fade" r="280" strokeWidth={0.6 * SW} opacity="0.45" strokeDasharray="2 7" />
-          <circle className="m2-draw" pathLength="1" r="232" strokeWidth={0.7 * SW} opacity="0.5" />
-          <path className="m2-draw" pathLength="1" d={geoPaths.lotus} strokeWidth={0.8 * SW} opacity="0.62" />
-          <circle className="m2-draw" pathLength="1" r="124" strokeWidth={0.8 * SW} opacity="0.6" />
-          {geoPaths.petals.map((p, i) => (
-            <circle key={i} className="m2-draw" pathLength="1" cx={p.cx} cy={p.cy} r={p.r} strokeWidth={0.6 * SW} opacity="0.42" />
-          ))}
-        </g>
-      </svg>
+      {Array.from({ length: HALO_N }, (_, i) => (
+        <img
+          key={i}
+          src={src}
+          alt=""
+          draggable={false}
+          className="m2-halo-curl"
+          style={{ width: w, height: h, transform: `translate(-50%, -50%) rotate(${(i * 360) / HALO_N}deg) translateY(${(-HALO_R * k).toFixed(1)}px)` }}
+        />
+      ))}
     </div>
-    <div className="m2-geo-part m2-geo-spin-r">
-      <svg viewBox="-320 -320 640 640" className="m2-geo-svg" aria-hidden>
-        {GEO_DEFS("m2-gold-b")}
-        <g fill="none" stroke="url(#m2-gold-b)" strokeLinecap="round">
-          <path className="m2-draw" pathLength="1" d={geoPaths.star} strokeWidth={0.8 * SW} opacity="0.6" />
-          {geoPaths.lines.map((l, i) => (
-            <path key={i} className="m2-draw" pathLength="1" d={l.d} strokeWidth={0.7 * SW} opacity={l.o} />
-          ))}
-        </g>
-      </svg>
-    </div>
-  </>
-);
+  );
+};
 
 // the fireflies: low, over the stream and the plants (world units, depth 1)
 const FLIES = [
@@ -183,7 +127,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
   const canvases = useRef({});
   const stars = useRef(null);
   if (!stars.current) stars.current = makeStars();
-  const st = useRef({ tf: {}, offs: {}, dpr: 1, skyOn: true, cleared: false, geoOn: false, palms: -1, floor: -1, flies: -1 }).current;
+  const st = useRef({ tf: {}, offs: {}, dpr: 1, skyOn: true, cleared: false, geoOn: false, floor: -1, flies: -1 }).current;
 
   // the stars: drawn once per layout into six canvases (three depths, two
   // twinkle groups), which then only move and fade (composited: no per-frame
@@ -244,16 +188,20 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     // cam: world units; T: seconds; tx, ty: the tilt (px, nearest layer); hero: geometry on
     frame({ cam, T, tx, ty, hero }) {
       const tilt = (d) => (REDUCE ? 0 : ((d - 0.12) / (1.35 - 0.12)));
+      // the palms frame the world as Burnell's trees do: solid, never faded.
+      // Above the landing they hold their height (their painted tops are cut)
+      // and slide out to the sides as the camera climbs; coming down, they
+      // slide in and close the frame at the landing. Below it, plain parallax.
+      const slide = REDUCE ? 0 : 1 - easeIO(seg(cam, C0 - SLIDE_SPAN, C0));
       for (const s of V2.sprites) {
         let dx = 0;
+        let c = cam;
         if (s.layer.startsWith("cloud") && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
-        place(s.key, s.depth, s.y, cam, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h);
-      }
-      // the palms: their painted tops are cut, so they fade as the camera climbs
-      const po = Math.round(seg(cam, C0 - 460, C0 - 140) * 100) / 100;
-      if (po !== st.palms) {
-        st.palms = po;
-        for (const key of ["palms", "palms-2"]) if (els.current[key]) els.current[key].style.opacity = String(po);
+        if (s.layer === "palms" && cam < C0) {
+          c = C0;
+          dx = (s.x < WW / 2 ? -1 : 1) * slide * (s.w + 40) * k;
+        }
+        place(s.key, s.depth, s.y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h);
       }
       place("star", STAR_DEPTH, STAR.y, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH));
       place("summit", V2.summit.depth, V2.summit.y, cam, tx * tilt(V2.summit.depth), ty * tilt(V2.summit.depth));
@@ -341,7 +289,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           {i === firstCloud && (
             <div ref={(el) => (els.current.star = el)} className="m2-layer m2-star absolute" style={{ left: STAR.x * k, top: 0 }}>
               <div className="m2-geo" style={{ width: 640 * k, height: 640 * k }}>
-                <SacredGeometry />
+                <StarHalo src={`/world-m2/halo-curl-${big ? 1080 : 750}.webp`} k={k} />
               </div>
               <i className="m2-star-glow" style={{ width: 520 * k, height: 520 * k }} />
               <i className="m2-star-rays" style={{ width: 360 * k, height: 360 * k }} />
