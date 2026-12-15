@@ -270,13 +270,18 @@ PLACE = [
     ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),
     ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
     # Burnell's parting clouds (PARTING below), far tier: behind the mountain
+    ("part-9",    "cloud-small",  0.60, 3000,      0,   0.24),
+    ("part-12",   "cloud-puff-l", 0.60, 3000,      0,   0.28),
     ("part-1",    "cloud-small",  0.60, 3000,      0,   0.30),
     ("part-2",    "cloud-medium", 0.60, 3000,      0,   0.30),
+    ("part-10",   "cloud-puff-r", 0.60, 3000,      0,   0.32),
+    ("part-7",    "cloud-tower",  0.60, 3000,      0,   0.34),
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
     # middle tier: in front of the mountain
     ("part-3",    "cloud-large",  0.60, 3000,      0,   0.38),
     ("part-4",    "cloud-small",  0.60, 3000,      0,   0.38),
+    ("part-8",    "cloud-medium", 0.60, 3000,      0,   0.40),
     ("hills",     "hills",        S0,      0,    194,   0.75),
     ("lake",      "lake",         S0,      0,    176,   0.88),
     ("stream",    "stream",       S0,      0,    541,   1.00),
@@ -286,6 +291,7 @@ PLACE = [
     # near tier: in front of everything, biggest, fastest
     ("part-5",    "cloud-medium", 0.60, 3000,      0,   0.46),
     ("part-6",    "cloud-large",  0.60, 3000,      0,   0.46),
+    ("part-11",   "cloud-large",  0.60, 3000,      0,   0.47),
 ]
 WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
 
@@ -320,7 +326,7 @@ def placed_rgba(key, file, scale):
         im = sky_lotus()
     else:
         im = Image.open(os.path.join(OUT, f"keyed-{file}.png")).convert("RGBA")
-    if key.startswith("part-") or key == "cloud-far":
+    if key in FLIPPED:
         im = im.transpose(Image.FLIP_LEFT_RIGHT)  # Burnell's, mirrored
     if key == "ridges":
         # the generator drew a thin bright outline along the ridges' skyline:
@@ -427,7 +433,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 7)} | {"cloud-far"}
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 13)} | {"cloud-far"}
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -494,7 +500,7 @@ def cloud_night(im, d, key=""):
         lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.92
         lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.92
         arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
-        op = {0.35: 0.85, 0.65: 0.9, 1.0: 0.95}[PARTING[key][1]] if key in PARTING else 0.8
+        op = 0.8 + 0.15 * min(1.0, PARTING[key][1]) if key in PARTING else 0.8  # his .85 / .9 / .95
         arr[..., 3] = (arr[..., 3] * op).astype(np.uint8)
         return Image.fromarray(arr)
     far = np.clip((0.47 - d) / 0.21, 0, 1)  # 0 near (.45) .. 1 far (.28)
@@ -628,7 +634,17 @@ PARTING = {
     "part-4": (-1, 0.65, (941 - 660 - 400) * B, 790 * B, 400 * B),  # middle, small
     "part-5": (1, 1.0, (941 - 340 - 640) * B, 930 * B, 640 * B),  # near, medium
     "part-6": (-1, 1.0, (941 - 620 - 680) * B, 1120 * B, 680 * B),  # near, large
+    # more, so it isn't a tidy six: other spots, bigger and smaller,
+    # overlapping (left, top, width in stage px)
+    "part-7": (1, 0.5, 560, 470, 560),  # the soft tower, right of the star, over it
+    "part-8": (1, 0.65, 690, 1000, 520),  # right, middle
+    "part-9": (-1, 0.25, 120, 250, 190),  # tiny, far, high left
+    "part-10": (1, 0.45, 800, 650, 420),  # soft puffs off the right edge
+    "part-11": (1, 1.2, 380, 1420, 1150),  # a giant near one, low right, off the edge
+    "part-12": (-1, 0.4, -70, 430, 300),  # soft puffs, left
 }
+# flipped left-right: his six and the far one (mirrored), and some of ours
+FLIPPED = {"part-1", "part-2", "part-3", "part-4", "part-5", "part-6", "cloud-far", "part-10"}
 # drawn at Burnell's widths (the art is painted to his shapes)
 PART_GROW = 1.0
 for _k, (_d, _t, _x, _y, _w) in list(PARTING.items()):
