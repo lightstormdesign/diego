@@ -266,8 +266,7 @@ PLACE = [
     # the static clouds: a far small one and a wisp high in the sky, and the
     # long low banks lying behind the mountains (Burnell's peaks rise out of
     # painted clouds)
-    ("cloud-wisp-1", "cloud-wisp-1", 0.62,   40,  -300,   0.24),
-    ("cloud-e",   "cloud-e",      0.62,  800,   -260,   0.26),
+    ("cloud-far", "cloud-small",  0.50,  420,  -300,   0.26),  # Burnell's far cloud, high in the sky
     ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),
     ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
     # Burnell's parting clouds (PARTING below), far tier: behind the mountain
@@ -321,6 +320,18 @@ def placed_rgba(key, file, scale):
         im = sky_lotus()
     else:
         im = Image.open(os.path.join(OUT, f"keyed-{file}.png")).convert("RGBA")
+    if key.startswith("part-") or key == "cloud-far":
+        im = im.transpose(Image.FLIP_LEFT_RIGHT)  # Burnell's, mirrored
+    if key == "ridges":
+        # the generator drew a thin bright outline along the ridges' skyline:
+        # shave it off (pull the edge in past it) and let the skyline soften
+        # into the haze, as far hills do
+        a = np.array(im)
+        al = a[..., 3]
+        al = cv2.erode(al, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+        al = cv2.GaussianBlur(al.astype(np.float32), (0, 0), 2.2)
+        a[..., 3] = np.minimum(a[..., 3], al.clip(0, 255)).astype(np.uint8)
+        im = Image.fromarray(a)
     w, h = round(im.width * scale), round(im.height * scale)
     im = im.resize((w, h), Image.LANCZOS)
     if key == "aurora":
@@ -416,7 +427,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 7)}
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 7)} | {"cloud-far"}
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -474,8 +485,19 @@ def cloud_night(im, d, key=""):
     """The ornate clouds are painted bright (lit for a sunset): dim them into
     the night. Darker and bluer the farther they are (lower depth), the gold
     kept but quieter, and a little see-through so the sky breathes through."""
-    far = np.clip((0.47 - d) / 0.21, 0, 1)  # 0 near (.45) .. 1 far (.28)
     arr = np.array(im)
+    if key in PARTING or key == "cloud-far":
+        # Burnell's parting clouds: his opacities (far .85, middle .9, near
+        # .95), only lightly calmed (the art is painted for the night)
+        lab = _lab(np.ascontiguousarray(arr[..., :3]))
+        lab[..., 0] *= 0.94
+        lab[..., 1] = 128 + (lab[..., 1] - 128) * 0.92
+        lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.92
+        arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+        op = {0.35: 0.85, 0.65: 0.9, 1.0: 0.95}[PARTING[key][1]] if key in PARTING else 0.8
+        arr[..., 3] = (arr[..., 3] * op).astype(np.uint8)
+        return Image.fromarray(arr)
+    far = np.clip((0.47 - d) / 0.21, 0, 1)  # 0 near (.45) .. 1 far (.28)
     lab = _lab(np.ascontiguousarray(arr[..., :3]))
     # the soft set was painted night-lit already: dimmed less
     lab[..., 0] *= (0.84 if key in SOFT_KEYS or key.startswith("part-") else 0.66) - 0.14 * far
@@ -587,8 +609,7 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    "cloud-e": (370, 130, 1.15),  # Burnell's far cloud, high in the sky
-    "cloud-wisp-1": (-40, 300, 1.2),
+    "cloud-far": ((941 - 320 - 200) * WW / 941, 110 * WW / 941, 200 / 314.0),  # Burnell's (mirrored), w 200 of his
     "cloud-bank-2": (-200, 1170, 1.4),
     "cloud-bank-1": (-260, 1300, 1.25),
 }
@@ -600,12 +621,13 @@ CLOUD_HERO = {
 # (PhoneWorldV2.jsx). key: (dir, tier, left, top, width) in stage px.
 B = WW / 941.0
 PARTING = {
-    "part-1": (-1, 0.35, 400 * B, 470 * B, 300 * B),  # far, small
-    "part-2": (1, 0.35, 580 * B, 560 * B, 320 * B),  # far, medium
-    "part-3": (-1, 0.65, 320 * B, 680 * B, 470 * B),  # middle, large
-    "part-4": (1, 0.65, 660 * B, 790 * B, 400 * B),  # middle, small
-    "part-5": (-1, 1.0, 340 * B, 930 * B, 640 * B),  # near, medium
-    "part-6": (1, 1.0, 620 * B, 1120 * B, 680 * B),  # near, large
+    # his table, mirrored (x -> 941 - x - w, each to the other side)
+    "part-1": (1, 0.35, (941 - 400 - 300) * B, 470 * B, 300 * B),  # far, small
+    "part-2": (-1, 0.35, (941 - 580 - 320) * B, 560 * B, 320 * B),  # far, medium
+    "part-3": (1, 0.65, (941 - 320 - 470) * B, 680 * B, 470 * B),  # middle, large
+    "part-4": (-1, 0.65, (941 - 660 - 400) * B, 790 * B, 400 * B),  # middle, small
+    "part-5": (1, 1.0, (941 - 340 - 640) * B, 930 * B, 640 * B),  # near, medium
+    "part-6": (-1, 1.0, (941 - 620 - 680) * B, 1120 * B, 680 * B),  # near, large
 }
 # drawn at Burnell's widths (the art is painted to his shapes)
 PART_GROW = 1.0
@@ -655,6 +677,8 @@ def stage_export(layers):
         if key in PARTING:
             _, _, px_, py_, pw_ = PARTING[key]
             CLOUD_HERO[key] = (round(px_, 1), round(py_, 1), pw_ / im.width)
+        if key == "cloud-far":
+            CLOUD_HERO[key] = (CLOUD_HERO[key][0], CLOUD_HERO[key][1], 200 * B / im.width)
     sprites, total = [], {w: 0 for w in WIDTHS}
     for key, im, x, y, d in layers:
         cloud = key in CLOUD_HERO
