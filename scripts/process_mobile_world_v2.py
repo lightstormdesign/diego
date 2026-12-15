@@ -147,29 +147,37 @@ def stage_key():
         Image.fromarray(rgba).save(os.path.join(OUT, f"keyed-{key}.png"))
         print("keyed", key, "bg", M.round(1).tolist())
     Image.fromarray(key_black_luma(load_rgb("M02b aurora.png"))).save(os.path.join(OUT, "keyed-aurora.png"))
-    Image.fromarray(clean_rgba("M02a cloud single.png")).save(os.path.join(OUT, "keyed-cloud-single.png"))
-    five = clean_rgba("M02a clouds set of five.png")
-    Image.fromarray(five).save(os.path.join(OUT, "keyed-clouds-five.png"))
-    # the five clouds: connected components of the alpha, each kept whole
-    al = (five[..., 3] > 8).astype(np.uint8)
-    al = cv2.morphologyEx(al, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(al, 8)
-    big = sorted([i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 4000], key=lambda i: (stats[i, 1], stats[i, 0]))
-    print("clouds found", len(big))
+    key_clouds()
+
+
+CLOUD_KEYS = ["cloud-a", "cloud-b", "cloud-c", "cloud-d", "cloud-e", "cloud-f"]
+
+
+def key_clouds():
+    """The ornate cloud set (M02c, on magenta; styled after the ENTREE clouds):
+    keyed, then split into its six clouds by connected components, largest
+    first (the big bank, the two medium ones, the three small ones). Solid
+    paint keeps its own colour (the despill would grey the lavender-pink
+    bodies); only the soft edges take the keyed colour."""
+    rgb = load_rgb("M02c clouds ornate set.png")
+    rgba, M = key_magenta(rgb)
+    solid = rgba[..., 3] == 255
+    rgba[..., :3] = np.where(solid[..., None], rgb.clip(0, 255).astype(np.uint8), rgba[..., :3])
+    al = cv2.morphologyEx((rgba[..., 3] > 8).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(al, 8)
+    big = sorted([i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 3000], key=lambda i: -st[i, cv2.CC_STAT_AREA])
+    # medium ones left then right, small ones left to right
+    order = big[:1] + sorted(big[1:3], key=lambda i: st[i, 0]) + sorted(big[3:6], key=lambda i: st[i, 0])
     pad = 12
-    for k, i in enumerate(big):
-        x, y, w, h = stats[i, 0], stats[i, 1], stats[i, 2], stats[i, 3]
+    for name, i in zip(CLOUD_KEYS, order):
+        x, y, w, h = st[i, :4]
         x0, y0 = max(0, x - pad), max(0, y - pad)
-        x1, y1 = min(five.shape[1], x + w + pad), min(five.shape[0], y + h + pad)
-        part = five[y0:y1, x0:x1].copy()
-        # keep only this cloud (and its soft edge): zero alpha of other components
+        x1, y1 = min(rgba.shape[1], x + w + pad), min(rgba.shape[0], y + h + pad)
+        part = rgba[y0:y1, x0:x1].copy()
         mine = cv2.dilate((lab[y0:y1, x0:x1] == i).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
         part[..., 3] = np.where(mine, part[..., 3], 0)
-        Image.fromarray(part).save(os.path.join(OUT, f"keyed-cloud-{k + 1}.png"))
-        print(" cloud", k + 1, (x, y, w, h))
-    single = clean_rgba("M02a cloud single.png")
-    ys, xs = np.where(single[..., 3] > 8)
-    Image.fromarray(single[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad]).save(os.path.join(OUT, "keyed-cloud-6.png"))
+        Image.fromarray(part).save(os.path.join(OUT, f"keyed-{name}.png"))
+        print(" ", name, (int(x), int(y), int(w), int(h)))
 
 
 # ---------------------------------------------------------------- placing
@@ -183,9 +191,12 @@ C0 = STAR[1] - STAR_FRAC * STAGE_H  # -103.5
 HERO_UP = 1450.0  # the hero camera: this far above the landing (the sky, the clouds, the mountain's tip)
 S0 = WW / 1024.0  # the smallest scale that spans the width (1.0547)
 MARGIN = 24  # each side, for the phone's tilt
-SKY_S = 0.95  # the lotus sky's scale: its lotus at the master's size
-SKY_PAD_X = 84  # px mirrored onto each side of M01b
-SKY_PAD_TOP = 330  # px added above it
+SKY_FILE = "M01c sky patterned.png"  # the patterned lotus sky (M01b was the plain one)
+SKY_STAR = (511, 329)  # the star in it
+SKY_S = 0.95  # its scale: the lotus at the master's size
+SKY_PAD_X = 84  # px mirrored onto each side
+SKY_PAD_TOP = 380  # px added above it
+AURORA_ALPHA = 0.62  # the aurora over the patterned sky
 
 # Placements: (keyed file, scale, x, y, depth). Feature-matched to the master
 # (SIFT + RANSAC: stream, mountain, lake, plants, hills) where the match held,
@@ -197,15 +208,17 @@ def S(k):
 
 PLACE = [
     # key        file             scale   x      y       depth
-    # the lotus sky (M01b): its star (513, 368) on STAR, the lotus at the
+    # the patterned lotus sky (M01c): its star on STAR, the lotus at the
     # master's size; widened and raised by sky_lotus() (pads below)
-    ("sky",       "sky",          SKY_S, STAR[0] - (513 + SKY_PAD_X) * SKY_S, STAR[1] - (368 + SKY_PAD_TOP) * SKY_S, 0.12),
+    ("sky",       "sky",          SKY_S, STAR[0] - (SKY_STAR[0] + SKY_PAD_X) * SKY_S, STAR[1] - (SKY_STAR[1] + SKY_PAD_TOP) * SKY_S, 0.12),
     ("aurora",    "aurora",       1.15,  -14,   -424,   0.22),  # its open pocket round the star
-    ("cloud-4",   "cloud-4",      0.62,  640,   -650,   0.30),  # tall spiral, right, hero sky
-    ("cloud-3",   "cloud-3",      0.60,  -60,   -420,   0.28),  # long wisp, left, high
-    ("cloud-2",   "cloud-2",      0.62,  -20,    -30,   0.34),  # gold-tailed wisp, left
-    ("cloud-5",   "cloud-5",      0.55,  -70,    250,   0.40),  # spiral, left of the star
-    ("cloud-6",   "cloud-6",      0.50,  560,    230,   0.45),  # big spiral bank, right of the star
+    # the ornate clouds (M02c): parted to the sides of the star at the landing
+    ("cloud-d",   "cloud-d",      0.62,  -40,   -150,   0.28),  # small, high left
+    ("cloud-e",   "cloud-e",      0.62,  800,   -260,   0.30),  # small, high right
+    ("cloud-a",   "cloud-a",      0.55,  620,     40,   0.32),  # the big ornate bank, upper right, off the edge
+    ("cloud-f",   "cloud-f",      0.62,  -60,    140,   0.36),  # small, left
+    ("cloud-b",   "cloud-b",      0.60, -200,    300,   0.40),  # medium, left of the star
+    ("cloud-c",   "cloud-c",      0.60,  780,    360,   0.45),  # medium, right of the star
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
     ("hills",     "hills",        S0,      0,    194,   0.75),
@@ -219,24 +232,28 @@ WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants
 
 
 def sky_lotus():
-    """M01b, the lotus sky, made wide enough for the stage (its sides mirrored:
-    plain starry sky there) and tall enough for the hero camera (its top 140
-    rows, clear of the moon and the lotus, mirrored upward, flipped side to
-    side on alternate copies so the stars don't repeat visibly)."""
-    a = np.array(Image.open(src("M01b sky lotus.png")).convert("RGB"))
+    """The patterned lotus sky, made wide enough for the stage (its sides
+    mirrored; the pattern is symmetric, so the seams read as more filigree)
+    and tall enough for the hero camera: its top rows mirrored upward, the
+    pattern dissolving into plain night sky as it climbs (a heavily blurred
+    copy of the same rows), so there is no hard seam or visible reflection."""
+    a = np.array(Image.open(src(SKY_FILE)).convert("RGB")).astype(np.float32)
     a = np.concatenate([a[:, SKY_PAD_X:0:-1], a, a[:, -2 : -2 - SKY_PAD_X : -1]], axis=1)
-    band = a[:140]
-    ups, flip = [], False
-    while sum(u.shape[0] for u in ups) < SKY_PAD_TOP:
-        b = band[::-1]
-        if flip:
-            b = b[:, ::-1]
-        ups.insert(0, b)
-        band = b
-        flip = not flip
-    top = np.concatenate(ups, axis=0)[-SKY_PAD_TOP:]
+    n = SKY_PAD_TOP
+    up = a[:n][::-1]
+    plain = cv2.GaussianBlur(up, (0, 0), 45)
+    plain = np.broadcast_to(plain.mean(axis=(0, 1)) * 0.35 + plain.mean(axis=1, keepdims=True) * 0.65, up.shape)
+    w = np.clip(np.linspace(0, 1, n), 0, 1) ** 1.6  # weight of the pattern, top -> seam
+    top = plain * (1 - w[:, None, None]) + up * w[:, None, None]
+    # a sprinkle of stars over the plain part, so it isn't empty
+    rng = np.random.default_rng(7)
+    k = int(top.shape[0] * top.shape[1] / 900)
+    ys, xs = rng.integers(0, n, k), rng.integers(0, top.shape[1], k)
+    br = rng.uniform(90, 230, k) * (1 - w[ys])
+    for y, x, b in zip(ys, xs, br):
+        top[y, x] = np.maximum(top[y, x], [b, b * 0.95, b * 0.8])
     a = np.concatenate([top, a], axis=0)
-    return Image.fromarray(a).convert("RGBA")
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert("RGBA")
 
 
 def placed_rgba(key, file, scale):
@@ -246,6 +263,11 @@ def placed_rgba(key, file, scale):
         im = Image.open(os.path.join(OUT, f"keyed-{file}.png")).convert("RGBA")
     w, h = round(im.width * scale), round(im.height * scale)
     im = im.resize((w, h), Image.LANCZOS)
+    if key == "aurora":
+        # softer over the patterned sky, so the filigree reads through it
+        a = np.array(im)
+        a[..., 3] = (a[..., 3] * AURORA_ALPHA).astype(np.uint8)
+        im = Image.fromarray(a)
     if key == "palms":
         # its top is cut by the canvas: feather it, so as the camera climbs
         # (and the palms drop away below) the canopy fades into the dark
@@ -319,8 +341,8 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-SKY_GROUP = {"sky", "aurora", "cloud-2", "cloud-3", "cloud-4", "cloud-5", "cloud-6"}
-CLOUDS = {"cloud-2", "cloud-3", "cloud-4", "cloud-5", "cloud-6"}
+CLOUDS = set(CLOUD_KEYS)
+SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
 def _lab(rgb_u8):
@@ -458,11 +480,12 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    "cloud-4": (560, 930, 2.1),  # the tall spiral cumulus, oversized, off the right edge
-    "cloud-6": (-200, 1010, 0.95),  # the wide one, low left, off the left edge
-    "cloud-3": (330, 880, 1.0),  # the long wisp, across the cumulus's flank
-    "cloud-5": (-70, 760, 0.75),  # left, higher, smaller
-    "cloud-2": (770, 520, 0.85),  # a small wisp, high right
+    "cloud-a": (-380, 990, 1.55),  # the big ornate bank, oversized, off the left edge
+    "cloud-c": (610, 1170, 1.3),  # medium, over the bank's right end, off the right edge
+    "cloud-b": (110, 760, 1.0),  # medium, left, under the star (clear of the palms)
+    "cloud-f": (700, 850, 1.05),  # small, right, under the star
+    "cloud-d": (640, 190, 1.15),  # small, high right, above the palms
+    "cloud-e": (230, 330, 1.0),  # small, high left
 }
 
 
