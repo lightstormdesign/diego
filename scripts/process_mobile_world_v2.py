@@ -291,7 +291,6 @@ PLACE = [
     # near tier: in front of everything, biggest, fastest
     ("part-5",    "cloud-medium", 0.60, 3000,      0,   0.46),
     ("part-6",    "cloud-large",  0.60, 3000,      0,   0.46),
-    ("part-11",   "cloud-large",  0.60, 3000,      0,   0.47),
 ]
 WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
 
@@ -433,7 +432,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 13)} | {"cloud-far"}
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 13) if i != 11} | {"cloud-far"}
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -589,6 +588,7 @@ def stage_grade(layers):
 # ---------------------------------------------------------------- export
 WIDTHS = (1080, 750)
 Z = [k for k, *_ in PLACE]  # paint order, back to front
+PALM_OUT = 70  # world units each palm sits further out than painted (less of them in view)
 BOTTOM_DOWN = 320.0  # the last camera: this far below the landing
 # the hero mountain's peak: keyed-mountain's top pixel (512, 415) placed at S0
 SUMMIT = (512 * 1.0546875, 88 + 415 * 1.0546875)
@@ -640,7 +640,6 @@ PARTING = {
     "part-8": (1, 0.65, 690, 1000, 520),  # right, middle
     "part-9": (-1, 0.25, 120, 250, 190),  # tiny, far, high left
     "part-10": (1, 0.45, 800, 650, 420),  # soft puffs off the right edge
-    "part-11": (1, 1.2, 380, 1420, 1150),  # a giant near one, low right, off the edge
     "part-12": (-1, 0.4, -70, 430, 300),  # soft puffs, left
 }
 # flipped left-right: his six and the far one (mirrored), and some of ours
@@ -699,6 +698,8 @@ def stage_export(layers):
     for key, im, x, y, d in layers:
         cloud = key in CLOUD_HERO
         for i, (sub, sx, sy) in enumerate(_sprites(key, im, x, y, crop=not cloud)):
+            if key == "palms":
+                sx += (-1 if sx < WW / 2 else 1) * PALM_OUT
             name = key if i == 0 else f"{key}-{i + 1}"
             opaque = key == "sky"
             px = sub  # the pixels saved; sub's size is the sprite's size in world units
@@ -744,6 +745,7 @@ def stage_export(layers):
     for key, im, x, y, d in layers:
         if key == "palms":
             for sub, sx, sy in _sprites(key, im, x, y):
+                sx += (-1 if sx < WW / 2 else 1) * PALM_OUT
                 hl.append((key, sub, sx, sy + (C0 + (cam - C0) * d) - C0, d))
         elif key in CLOUD_HERO:
             sub, sx, sy = _sprites(key, im, x, y, crop=False)[0]
