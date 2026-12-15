@@ -54,16 +54,15 @@ const PHONE_ASSETS = typeof window !== "undefined" && Math.min(window.screen.wid
 const NO_H264 = typeof document !== "undefined" && !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
 
 const DESCENT_SVH = 300; // scroll distance of the descent
-// phones (world v2, docs/MOBILE_WORLD_V2.md): after the swap the camera drifts
-// up from the landing into the night sky, where the hero is read; the descent
-// runs from there down past the star, the mountain and the lake to the plants
+// phones (world v2, docs/MOBILE_WORLD_V2.md): the world opens on the hero
+// camera, high in the night sky with the clouds over the North Star (the
+// transition video's last frame, docs/transition/); the descent runs from
+// there down past the star, the mountain and the lake to the plants
 const DESCENT_SVH_PHONE = 460;
-const DRIFT_FROM = 0.5; // s after the swap
-const DRIFT_S = 3.2;
 // ...then Burnell's landing: the world blurred and dimmed (a pre-blurred still
 // at the hero camera, world-m2/hero-soft.jpg, and the veil) under the mark,
 // the title, his five words and the short intro; the first scroll lifts it
-const HERO_AT_PHONE = DRIFT_FROM + DRIFT_S - 0.6;
+const HERO_AT_PHONE = 0.5;
 const HERO_DIM = 0.42;
 const SCROLL_EASE = 5; // per second: ys += (target - ys)(1 - e^(-dt*5))
 const DIM = 0.6; // the rest's veil: the forest and the painting at 40%
@@ -707,7 +706,7 @@ export const DiegoWorld = () => {
           if (ready || nowMs - S.layersAsked > LAYERS_WAIT_MS) {
             swapped = true;
             S.swapAt = now;
-            // phones wake at once: the camera drifts up into the sky
+            // phones wake at once, on the opening view
             if (L.phone) S.wakeAt = now;
             S.ys = 0;
             setPhase("world");
@@ -756,8 +755,8 @@ export const DiegoWorld = () => {
       // phones (v2): measured (the dark floor, no gaps); otherwise never past the painting
       const camBottom = L.phone ? M2.BOTTOM : Math.min(L.cam.bottom, Math.max(C0 + 150, WORLD.canvasH - 0.8 * unitsTall));
       const descentPx = ((L.phone ? DESCENT_SVH_PHONE : DESCENT_SVH) / 100) * L.H;
-      // phones: the drift up into the sky (the descent starts from wherever it is)
-      const camTop = L.phone ? C0 + (M2.HERO - C0) * (REDUCE ? 1 : ease(seg(ws, DRIFT_FROM, DRIFT_FROM + DRIFT_S))) : C0;
+      // phones: from the hero camera (no drift: it is the transition's last frame)
+      const camTop = L.phone ? M2.HERO : C0;
       let cam;
       let rq = 0; // the descent's progress (eased), 0 until the world is free
       if (!S.heroShown && ws >= (REDUCE ? 0 : L.phone ? HERO_AT_PHONE : 0.3)) {

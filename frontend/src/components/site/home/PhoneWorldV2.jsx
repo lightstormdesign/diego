@@ -36,8 +36,14 @@ const off = (cam, d) => C0 + (cam - C0) * d;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
 const easeIO = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
-// the clouds part over the first part of the descent, revealing the star early
+// the static clouds settle to their places over the first part of the descent
 const PART = 0.55;
+// Burnell's parting clouds (his WorldHome.jsx, in his 941-wide canvas units,
+// scaled to ours): each parts to its side by (300 + 650 * tier) and rises by
+// (250 + 650 * tier) as the camera comes down from the hero to the landing,
+// the parting over the first 90% of that
+const B = WW / 941;
+const PART_RANGE = 0.9;
 
 // seeded random (the same sky every visit)
 const rng = (seed) => () => {
@@ -172,9 +178,18 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         if (s.layer.startsWith("cloud") && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
         let y = s.y;
         let sc = 1;
-        if (s.hero) {
-          // the clouds: spread through the middle of the view at the hero
-          // camera, parting to the sides as the camera comes down
+        if (s.part) {
+          // in stage space, as Burnell's: from its opening place, to its side and up
+          const q = REDUCE ? 1.2 : (cam - M2.HERO) / (C0 - M2.HERO);
+          const e = easeIO(clamp01(q / PART_RANGE));
+          const sx = s.hero.x + s.part.dir * (300 + 650 * s.part.tier) * B * e;
+          const sy = s.hero.y - off(M2.HERO, s.depth) - Math.max(0, q) * (250 + 650 * s.part.tier) * B;
+          dx += (sx - s.x) * k;
+          y = sy + off(cam, s.depth);
+          sc = s.hero.s;
+        } else if (s.hero) {
+          // the static clouds: in their opening places at the hero camera,
+          // settling to their own as the camera comes down
           const p = REDUCE ? 1 : easeIO(seg(cam, M2.HERO, M2.HERO + (C0 - 60 - M2.HERO) * PART));
           dx += (s.hero.x + (s.x - s.hero.x) * p - s.x) * k;
           y = s.hero.y + (s.y - s.hero.y) * p;

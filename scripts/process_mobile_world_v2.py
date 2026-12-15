@@ -240,31 +240,30 @@ PLACE = [
     # master's size; widened and raised by sky_lotus() (pads below)
     ("sky",       "sky",          SKY_S, STAR[0] - (SKY_STAR[0] + SKY_PAD_X) * SKY_S, STAR[1] - (SKY_STAR[1] + SKY_PAD_TOP) * SKY_S, 0.12),
     ("aurora",    "aurora",       1.15,  -14,   -424,   0.22),  # its open pocket round the star
-    # the clouds: soft ones (M02e) and ornate ones (M02c) layered, back to
-    # front; at the landing they are parted to the sides of the star and the
-    # banks lie low behind the mountains
+    # the static clouds: a far small one and a wisp high in the sky, and the
+    # long low banks lying behind the mountains (Burnell's peaks rise out of
+    # painted clouds)
     ("cloud-wisp-1", "cloud-wisp-1", 0.62,   40,  -300,   0.24),
-    ("cloud-wisp-2", "cloud-wisp-2", 0.62,  700,   -80,   0.25),
-    ("cloud-wisp-3", "cloud-wisp-3", 0.62,  120,    40,   0.26),
-    ("cloud-d",   "cloud-d",      0.62,  -40,   -150,   0.28),  # small, high left
-    ("cloud-e",   "cloud-e",      0.62,  800,   -260,   0.30),  # small, high right
-    ("cloud-tower", "cloud-tower", 0.60, -330,    40,   0.31),  # the soft tower with its ornament
-    ("cloud-a",   "cloud-a",      0.55,  620,     40,   0.32),  # the big ornate bank, upper right, off the edge
-    ("cloud-puff-l", "cloud-puff-l", 0.60, -150,  200,   0.36),
-    ("cloud-f",   "cloud-f",      0.62,  -60,    140,   0.37),  # small, left
-    ("cloud-puff-r", "cloud-puff-r", 0.60,  760,  220,   0.39),
-    ("cloud-b",   "cloud-b",      0.60, -200,    300,   0.40),  # medium, left of the star
-    ("cloud-c",   "cloud-c",      0.60,  780,    360,   0.42),  # medium, right of the star
-    ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),  # the long low banks, behind the ridges
+    ("cloud-e",   "cloud-e",      0.62,  800,   -260,   0.26),
+    ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),
     ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
+    # Burnell's parting clouds (PARTING below), far tier: behind the mountain
+    ("cloud-puff-l", "cloud-puff-l", 0.60, 3000,     0,   0.30),
+    ("cloud-puff-r", "cloud-puff-r", 0.60, 3000,     0,   0.30),
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
+    # middle tier: in front of the mountain
+    ("cloud-tower", "cloud-tower", 0.60, 3000,     0,   0.38),
+    ("cloud-b",   "cloud-b",      0.60, 3000,      0,   0.38),
     ("hills",     "hills",        S0,      0,    194,   0.75),
     ("lake",      "lake",         S0,      0,    176,   0.88),
     ("stream",    "stream",       S0,      0,    541,   1.00),
     ("jaguar",    "jaguar",       0.13,  690,   1040,   1.00),
     ("palms",     "palms",        S0,      0,   -110,   1.35),
     ("plants",    "plants",       1.1732,  0,    214,   1.20),
+    # near tier: in front of everything, biggest, fastest
+    ("cloud-c",   "cloud-c",      0.60, 3000,      0,   0.46),
+    ("cloud-a",   "cloud-a",      0.55, 3000,      0,   0.46),
 ]
 WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
 
@@ -493,7 +492,7 @@ def stage_grade(layers):
     own = ownership(C0, layers)
     L_land, L_m = _lab(land), _lab(m)
     groups = {k: [k] for k, *_ in layers}
-    groups["clouds"] = [k for k in CLOUDS]
+    groups["clouds"] = [k for k in CLOUDS if k in groups]
     stats = {}
     for g, keys in groups.items():
         if g in CLOUDS:
@@ -565,25 +564,31 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    # the opening view: clouds of every shape and size fill the middle and
-    # cover the North Star (the logo sits on it), Burnell-style; the first
-    # scroll parts them to the sides and reveals the star. The soft tower's
-    # gold ornament sits on the star's spot.
-    "cloud-wisp-1": (500, 150, 1.3),
-    "cloud-wisp-2": (-60, 250, 1.2),
-    "cloud-wisp-3": (300, 1230, 1.5),
-    "cloud-d": (120, 300, 1.1),  # small, high left
-    "cloud-e": (800, 220, 1.0),  # small, high right
-    "cloud-tower": (107, 497, 1.6),  # centred on the star
-    "cloud-a": (-420, 840, 1.5),  # the big ornate bank, low left, off the edge
-    "cloud-puff-l": (-120, 420, 1.4),  # upper left, over the tower's flank
-    "cloud-f": (640, 700, 1.3),
-    "cloud-puff-r": (560, 330, 1.3),  # upper right
-    "cloud-b": (220, 700, 1.2),  # under the star
-    "cloud-c": (520, 990, 1.6),  # low right, off the edge
+    "cloud-e": (370, 130, 1.15),  # Burnell's far cloud, high in the sky
+    "cloud-wisp-1": (-40, 300, 1.2),
     "cloud-bank-2": (-200, 1170, 1.4),
     "cloud-bank-1": (-260, 1300, 1.25),
 }
+
+# Burnell's parting clouds (burnellwebsite WorldHome.jsx PARTING_CLOUDS), his
+# 941-wide canvas scaled by 1080/941: gathered in the middle at the opening,
+# covering the North Star, at three distances; each parts to its side (dir)
+# and rises as you scroll, the near ones bigger and faster
+# (PhoneWorldV2.jsx). key: (dir, tier, left, top, width) in stage px.
+B = WW / 941.0
+PARTING = {
+    "cloud-puff-l": (-1, 0.35, 400 * B, 470 * B, 300 * B),  # far, small
+    "cloud-puff-r": (1, 0.35, 580 * B, 560 * B, 320 * B),  # far, medium
+    "cloud-tower": (-1, 0.65, 320 * B, 680 * B, 470 * B),  # middle, large
+    "cloud-b": (1, 0.65, 660 * B, 790 * B, 400 * B),  # middle, small
+    "cloud-c": (-1, 1.0, 340 * B, 930 * B, 640 * B),  # near, medium
+    "cloud-a": (1, 1.0, 620 * B, 1120 * B, 680 * B),  # near, large
+}
+# Burnell's clouds are rounder (2.3:1) than these (2.6-2.8:1): drawn this much
+# wider about their centres, so they fill the same area
+PART_GROW = 1.2
+for _k, (_d, _t, _x, _y, _w) in list(PARTING.items()):
+    PARTING[_k] = (_d, _t, _x - _w * (PART_GROW - 1) / 2, _y - _w * (PART_GROW - 1) / 5, _w * PART_GROW)
 
 
 def cloud_hero(key, d):
@@ -624,6 +629,10 @@ def stage_export(layers):
     for f in os.listdir(PUB):
         if f.endswith(".webp") or f.endswith(".jpg"):
             os.remove(os.path.join(PUB, f))
+    for key, im, x, y, d in layers:
+        if key in PARTING:
+            _, _, px_, py_, pw_ = PARTING[key]
+            CLOUD_HERO[key] = (round(px_, 1), round(py_, 1), pw_ / im.width)
     sprites, total = [], {w: 0 for w in WIDTHS}
     for key, im, x, y, d in layers:
         cloud = key in CLOUD_HERO
@@ -654,28 +663,25 @@ def stage_export(layers):
             sp = {"key": name, "layer": key, "x": int(sx), "y": int(sy), "w": sub.width, "h": sub.height, "depth": d}
             if cloud:
                 hx, hy, hs = cloud_hero(key, d)
-                sp["hero"] = {"x": hx, "y": round(hy, 1), "s": hs}
+                sp["hero"] = {"x": hx, "y": round(hy, 1), "s": round(hs, 4)}
+                if key in PARTING:
+                    sp["part"] = {"dir": PARTING[key][0], "tier": PARTING[key][1]}
             sprites.append(sp)
     for w in WIDTHS:
         print("  total at %d: %d KB" % (w, total[w] // 1024))
-    # the reveal stills: the landing composite, sharp and soft, as the stage
-    land = render(C0, layers).convert("RGB")
-    land.save(os.path.join(PUB, "landing.jpg"), quality=84, optimize=True, progressive=True)
-    land.resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9)).save(
-        os.path.join(PUB, "landing-soft.jpg"), quality=78, optimize=True)
-    # the hero's rest: the world at the hero camera, blurred, with the code
-    # North Star's glow painted in, held over the world while the hero is read
-    # (Burnell's landing: blurred and dimmed under the emblem and the words)
+    # the phone opens straight on the hero camera (no drift): the reveal
+    # stills (the transition's last frame, sharp and soft) are the opening
+    # view, and the hero's rest is the same view blurred (Burnell's landing:
+    # blurred and dimmed under the emblem and the words). The clouds cover the
+    # North Star there, so no glow is painted in.
     cam = C0 - HERO_UP
     # the palms as the page holds them above the landing (PhoneWorldV2.jsx):
     # in place, at the landing's height, framing the view from the first frame
-    slide = 0.0
     hl = []
     for key, im, x, y, d in layers:
         if key == "palms":
             for sub, sx, sy in _sprites(key, im, x, y):
-                dx = (-1 if sx < WW / 2 else 1) * slide * (sub.width + 40)
-                hl.append((key, sub, sx + dx, sy + (C0 + (cam - C0) * d) - C0, d))
+                hl.append((key, sub, sx, sy + (C0 + (cam - C0) * d) - C0, d))
         elif key in CLOUD_HERO:
             sub, sx, sy = _sprites(key, im, x, y, crop=False)[0]
             hx, hy, hs = cloud_hero(key, d)
@@ -683,13 +689,11 @@ def stage_export(layers):
             hl.append((key, sub, hx, hy, d))
         else:
             hl.append((key, im, x, y, d))
-    hero = np.array(render(cam, hl).convert("RGB")).astype(np.float32)
-    sy = STAR[1] - (C0 + (cam - C0) * 0.12)
-    yy, xx = np.mgrid[: hero.shape[0], : hero.shape[1]]
-    d2 = ((xx - STAR[0]) ** 2 + (yy - sy) ** 2) / 90.0 ** 2
-    glow = np.exp(-d2)[..., None] * np.array([255, 236, 190]) * 0.55
-    hero = np.clip(hero + glow * (1 - hero / 255), 0, 255).astype(np.uint8)
-    Image.fromarray(hero).resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(7)).save(
+    hero = render(cam, hl).convert("RGB")
+    hero.save(os.path.join(PUB, "landing.jpg"), quality=84, optimize=True, progressive=True)
+    hero.resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9)).save(
+        os.path.join(PUB, "landing-soft.jpg"), quality=78, optimize=True)
+    hero.resize((540, 960), Image.LANCZOS).filter(ImageFilter.GaussianBlur(7)).save(
         os.path.join(PUB, "hero-soft.jpg"), quality=78, optimize=True)
     print("  hero-soft.jpg %d KB" % (os.path.getsize(os.path.join(PUB, "hero-soft.jpg")) // 1024))
     print("  landing.jpg %d KB, landing-soft.jpg %d KB" % (
