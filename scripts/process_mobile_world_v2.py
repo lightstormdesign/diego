@@ -395,6 +395,21 @@ def sky_grade(im):
     return Image.fromarray(arr)
 
 
+def cloud_night(im, d):
+    """The ornate clouds are painted bright (lit for a sunset): dim them into
+    the night. Darker and bluer the farther they are (lower depth), the gold
+    kept but quieter, and a little see-through so the sky breathes through."""
+    far = np.clip((0.45 - d) / 0.17, 0, 1)  # 0 near (.45) .. 1 far (.28)
+    arr = np.array(im)
+    lab = _lab(np.ascontiguousarray(arr[..., :3]))
+    lab[..., 0] *= 0.66 - 0.14 * far
+    lab[..., 1] = 128 + (lab[..., 1] - 128) * (0.8 - 0.2 * far) + 2 * far
+    lab[..., 2] = 128 + (lab[..., 2] - 128) * (0.8 - 0.25 * far) - 8 - 8 * far
+    arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+    arr[..., 3] = (arr[..., 3] * (0.94 - 0.18 * far)).astype(np.uint8)
+    return Image.fromarray(arr)
+
+
 def stage_grade(layers):
     """Match each layer to its region of the master in Lab (mean/std, part
     strength), so the stack reads as one calm moonlit painting."""
@@ -425,6 +440,10 @@ def stage_grade(layers):
         stats[g] = (a.mean(0), a.std(0) + 1e-3, b.mean(0), b.std(0) + 1e-3, int(sel.sum()))
     out = []
     for key, im, x, y, d in layers:
+        if key in CLOUDS:
+            out.append((key, cloud_night(im, d), x, y, d))
+            print("grade %-9s (night cloud grade)" % key)
+            continue
         if key in SKY_GROUP:
             # the master's sky corners are palm fronds and its centre is the
             # star, so its statistics don't describe a sky: a fixed calm grade
@@ -480,12 +499,15 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    "cloud-a": (-380, 990, 1.55),  # the big ornate bank, oversized, off the left edge
-    "cloud-c": (610, 1170, 1.3),  # medium, over the bank's right end, off the right edge
-    "cloud-b": (110, 760, 1.0),  # medium, left, under the star (clear of the palms)
-    "cloud-f": (700, 850, 1.05),  # small, right, under the star
-    "cloud-d": (640, 190, 1.15),  # small, high right, above the palms
-    "cloud-e": (230, 330, 1.0),  # small, high left
+    # a bank across the bottom of the view, behind the mountain's tip, open in
+    # the middle under the star where the light comes through (Burnell's
+    # landing); the far small ones dim, high, half behind the palms
+    "cloud-a": (-760, 1130, 1.55),  # the big ornate bank, off the left edge
+    "cloud-f": (-60, 1060, 1.2),  # small, on the bank's upper edge
+    "cloud-b": (640, 1060, 1.35),  # medium, behind the right cluster
+    "cloud-c": (560, 1250, 1.75),  # medium, oversized, off the right edge
+    "cloud-d": (800, 330, 0.85),  # far, high right
+    "cloud-e": (-40, 520, 0.8),  # far, left
 }
 
 
@@ -538,7 +560,7 @@ def stage_export(layers):
                 # shown bigger than placed at the hero camera: saved at that size, so it stays sharp
                 hs = CLOUD_HERO[key][2]
                 sc = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)[key]
-                px = sky_grade(placed_rgba(key, key, sc * hs))
+                px = cloud_night(placed_rgba(key, key, sc * hs), d)
                 px = _sprites(key, px, 0, 0, crop=False)[0][0]
             for w in WIDTHS:
                 f = w / WW
