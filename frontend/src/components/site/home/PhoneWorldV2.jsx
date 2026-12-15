@@ -36,6 +36,8 @@ const off = (cam, d) => C0 + (cam - C0) * d;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
 const easeIO = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+// the clouds part over the first part of the descent, revealing the star early
+const PART = 0.55;
 
 // seeded random (the same sky every visit)
 const rng = (seed) => () => {
@@ -173,7 +175,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         if (s.hero) {
           // the clouds: spread through the middle of the view at the hero
           // camera, parting to the sides as the camera comes down
-          const p = REDUCE ? 1 : easeIO(seg(cam, M2.HERO, C0 - 60));
+          const p = REDUCE ? 1 : easeIO(seg(cam, M2.HERO, M2.HERO + (C0 - 60 - M2.HERO) * PART));
           dx += (s.hero.x + (s.x - s.hero.x) * p - s.x) * k;
           y = s.hero.y + (s.y - s.hero.y) * p;
           sc = s.hero.s + (1 - s.hero.s) * p;

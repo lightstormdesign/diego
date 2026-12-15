@@ -302,10 +302,16 @@ def placed_rgba(key, file, scale):
     w, h = round(im.width * scale), round(im.height * scale)
     im = im.resize((w, h), Image.LANCZOS)
     if key == "aurora":
-        # softer over the patterned sky, so the filigree reads through it
-        a = np.array(im)
-        a[..., 3] = (a[..., 3] * AURORA_ALPHA).astype(np.uint8)
-        im = Image.fromarray(a)
+        # softer over the patterned sky, so the filigree reads through it, and
+        # its cut bottom edge dissolved (it shows at the hero camera)
+        a = np.array(im).astype(np.float32)
+        rows = np.where((a[..., 3] > 3).any(1))[0]
+        ramp = np.ones(a.shape[0])
+        n = 320
+        r1 = rows[-1]
+        ramp[r1 - n : r1 + 1] = np.linspace(1, 0, n + 1) ** 1.5
+        a[..., 3] *= AURORA_ALPHA * ramp[:, None]
+        im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
     if key == "palms":
         # its top is cut by the canvas: feather it, so as the camera climbs
         # (and the palms drop away below) the canopy fades into the dark
@@ -313,6 +319,15 @@ def placed_rgba(key, file, scale):
         n = 220
         ramp = np.linspace(0, 1, n) ** 1.6
         a[:n, :, 3] = (a[:n, :, 3] * ramp[:, None]).astype(np.uint8)
+        # its bottom too: above the landing the palms hold the landing's
+        # height and the plants that hide their feet are far below, so on a
+        # full 9:16 frame the trunks would end in a hard line; let them
+        # dissolve into the mist instead
+        m = 360
+        rows = np.where((a[..., 3] > 3).any(1))[0]
+        r1 = rows[-1]
+        fade = np.linspace(1, 0, m + 1) ** 1.2
+        a[r1 - m : r1 + 1, :, 3] = (a[r1 - m : r1 + 1, :, 3] * fade[:, None]).astype(np.uint8)
         im = Image.fromarray(a)
     return im
 
@@ -550,24 +565,24 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    # layered like Burnell's: long soft banks low behind the mountain's tip,
-    # the ornate banks and puff clusters stacked on them from both sides, the
-    # soft tower centred under the star (its ornament on the star's line),
-    # far wisps drifting high in the patterned sky
-    "cloud-bank-1": (-200, 1350, 1.25),
-    "cloud-bank-2": (-60, 1250, 1.1),
-    "cloud-a": (-760, 1130, 1.55),  # the big ornate bank, off the left edge
-    "cloud-f": (-60, 1060, 1.2),  # small, on the bank's upper edge
-    "cloud-b": (640, 1060, 1.35),  # medium, behind the right cluster
-    "cloud-c": (560, 1250, 1.75),  # medium, oversized, off the right edge
-    "cloud-tower": (130, 1000, 1.45),  # centred under the star
-    "cloud-puff-l": (-260, 880, 1.05),
-    "cloud-puff-r": (700, 820, 1.0),
-    "cloud-d": (800, 330, 0.85),  # far, high right
-    "cloud-e": (-40, 520, 0.8),  # far, left
-    "cloud-wisp-1": (560, 230, 1.3),
-    "cloud-wisp-2": (-80, 400, 1.25),
-    "cloud-wisp-3": (620, 610, 1.0),
+    # the opening view: clouds of every shape and size fill the middle and
+    # cover the North Star (the logo sits on it), Burnell-style; the first
+    # scroll parts them to the sides and reveals the star. The soft tower's
+    # gold ornament sits on the star's spot.
+    "cloud-wisp-1": (500, 150, 1.3),
+    "cloud-wisp-2": (-60, 250, 1.2),
+    "cloud-wisp-3": (300, 1230, 1.5),
+    "cloud-d": (120, 300, 1.1),  # small, high left
+    "cloud-e": (800, 220, 1.0),  # small, high right
+    "cloud-tower": (107, 497, 1.6),  # centred on the star
+    "cloud-a": (-420, 840, 1.5),  # the big ornate bank, low left, off the edge
+    "cloud-puff-l": (-120, 420, 1.4),  # upper left, over the tower's flank
+    "cloud-f": (640, 700, 1.3),
+    "cloud-puff-r": (560, 330, 1.3),  # upper right
+    "cloud-b": (220, 700, 1.2),  # under the star
+    "cloud-c": (520, 990, 1.6),  # low right, off the edge
+    "cloud-bank-2": (-200, 1170, 1.4),
+    "cloud-bank-1": (-260, 1300, 1.25),
 }
 
 
