@@ -175,7 +175,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
       for (const s of V2.sprites) {
         let dx = 0;
         let c = cam;
-        if (s.layer.startsWith("cloud") && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
+        if ((s.layer.startsWith("cloud") || s.part) && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
         let y = s.y;
         let sc = 1;
         if (s.part) {

@@ -149,11 +149,34 @@ def stage_key():
     Image.fromarray(key_black_luma(load_rgb("M02b aurora.png"))).save(os.path.join(OUT, "keyed-aurora.png"))
     key_clouds()
     key_clouds_soft()
+    key_clouds_burnell()
 
 
 CLOUD_KEYS = ["cloud-a", "cloud-b", "cloud-c", "cloud-d", "cloud-e", "cloud-f"]
 SOFT_KEYS = ["cloud-tower", "cloud-puff-l", "cloud-puff-r", "cloud-bank-1", "cloud-bank-2",
              "cloud-wisp-1", "cloud-wisp-2", "cloud-wisp-3"]
+
+
+BURNELL_KEYS = ["cloud-large", "cloud-medium", "cloud-small"]
+
+
+def key_clouds_burnell():
+    """The parting clouds (M02f, with alpha): Burnell's three shapes - large,
+    medium, small - painted for the night, with sacred geometry inside."""
+    rgba = clean_rgba("M02f clouds burnell shape.png")
+    al = cv2.morphologyEx((rgba[..., 3] > 8).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(al, 8)
+    comps = sorted([i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 3000], key=lambda i: -st[i, cv2.CC_STAT_AREA])[:3]
+    pad = 16
+    for name, i in zip(BURNELL_KEYS, comps):
+        x, y, w, h = st[i, :4]
+        x0, y0 = max(0, x - pad), max(0, y - pad)
+        x1, y1 = min(rgba.shape[1], x + w + pad), min(rgba.shape[0], y + h + pad)
+        part = rgba[y0:y1, x0:x1].copy()
+        mine = cv2.dilate((lab[y0:y1, x0:x1] == i).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+        part[..., 3] = np.where(mine, part[..., 3], 0)
+        Image.fromarray(part).save(os.path.join(OUT, f"keyed-{name}.png"))
+        print(" ", name, (int(x), int(y), int(w), int(h)))
 
 
 def key_clouds_soft():
@@ -248,13 +271,13 @@ PLACE = [
     ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),
     ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
     # Burnell's parting clouds (PARTING below), far tier: behind the mountain
-    ("cloud-puff-l", "cloud-puff-l", 0.60, 3000,     0,   0.30),
-    ("cloud-puff-r", "cloud-puff-r", 0.60, 3000,     0,   0.30),
+    ("part-1",    "cloud-small",  0.60, 3000,      0,   0.30),
+    ("part-2",    "cloud-medium", 0.60, 3000,      0,   0.30),
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
     # middle tier: in front of the mountain
-    ("cloud-tower", "cloud-tower", 0.60, 3000,     0,   0.38),
-    ("cloud-b",   "cloud-b",      0.60, 3000,      0,   0.38),
+    ("part-3",    "cloud-large",  0.60, 3000,      0,   0.38),
+    ("part-4",    "cloud-small",  0.60, 3000,      0,   0.38),
     ("hills",     "hills",        S0,      0,    194,   0.75),
     ("lake",      "lake",         S0,      0,    176,   0.88),
     ("stream",    "stream",       S0,      0,    541,   1.00),
@@ -262,8 +285,8 @@ PLACE = [
     ("palms",     "palms",        S0,      0,   -110,   1.35),
     ("plants",    "plants",       1.1732,  0,    214,   1.20),
     # near tier: in front of everything, biggest, fastest
-    ("cloud-c",   "cloud-c",      0.60, 3000,      0,   0.46),
-    ("cloud-a",   "cloud-a",      0.55, 3000,      0,   0.46),
+    ("part-5",    "cloud-medium", 0.60, 3000,      0,   0.46),
+    ("part-6",    "cloud-large",  0.60, 3000,      0,   0.46),
 ]
 WIDE = {"sky", "ridges", "mountain", "hills", "lake", "stream", "palms", "plants"}
 
@@ -393,7 +416,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS)
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 7)}
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -455,7 +478,7 @@ def cloud_night(im, d, key=""):
     arr = np.array(im)
     lab = _lab(np.ascontiguousarray(arr[..., :3]))
     # the soft set was painted night-lit already: dimmed less
-    lab[..., 0] *= (0.84 if key in SOFT_KEYS else 0.66) - 0.14 * far
+    lab[..., 0] *= (0.84 if key in SOFT_KEYS or key.startswith("part-") else 0.66) - 0.14 * far
     lab[..., 1] = 128 + (lab[..., 1] - 128) * (0.8 - 0.2 * far) + 2 * far
     lab[..., 2] = 128 + (lab[..., 2] - 128) * (0.8 - 0.25 * far) - 8 - 8 * far
     arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
@@ -577,16 +600,15 @@ CLOUD_HERO = {
 # (PhoneWorldV2.jsx). key: (dir, tier, left, top, width) in stage px.
 B = WW / 941.0
 PARTING = {
-    "cloud-puff-l": (-1, 0.35, 400 * B, 470 * B, 300 * B),  # far, small
-    "cloud-puff-r": (1, 0.35, 580 * B, 560 * B, 320 * B),  # far, medium
-    "cloud-tower": (-1, 0.65, 320 * B, 680 * B, 470 * B),  # middle, large
-    "cloud-b": (1, 0.65, 660 * B, 790 * B, 400 * B),  # middle, small
-    "cloud-c": (-1, 1.0, 340 * B, 930 * B, 640 * B),  # near, medium
-    "cloud-a": (1, 1.0, 620 * B, 1120 * B, 680 * B),  # near, large
+    "part-1": (-1, 0.35, 400 * B, 470 * B, 300 * B),  # far, small
+    "part-2": (1, 0.35, 580 * B, 560 * B, 320 * B),  # far, medium
+    "part-3": (-1, 0.65, 320 * B, 680 * B, 470 * B),  # middle, large
+    "part-4": (1, 0.65, 660 * B, 790 * B, 400 * B),  # middle, small
+    "part-5": (-1, 1.0, 340 * B, 930 * B, 640 * B),  # near, medium
+    "part-6": (1, 1.0, 620 * B, 1120 * B, 680 * B),  # near, large
 }
-# Burnell's clouds are rounder (2.3:1) than these (2.6-2.8:1): drawn this much
-# wider about their centres, so they fill the same area
-PART_GROW = 1.2
+# drawn at Burnell's widths (the art is painted to his shapes)
+PART_GROW = 1.0
 for _k, (_d, _t, _x, _y, _w) in list(PARTING.items()):
     PARTING[_k] = (_d, _t, _x - _w * (PART_GROW - 1) / 2, _y - _w * (PART_GROW - 1) / 5, _w * PART_GROW)
 
@@ -644,7 +666,8 @@ def stage_export(layers):
                 # shown bigger than placed at the hero camera: saved at that size, so it stays sharp
                 hs = CLOUD_HERO[key][2]
                 sc = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)[key]
-                px = cloud_night(placed_rgba(key, key, sc * hs), d, key)
+                fi = dict((k_, f_) for k_, f_, *_ in PLACE)[key]
+                px = cloud_night(placed_rgba(key, fi, sc * hs), d, key)
                 px = _sprites(key, px, 0, 0, crop=False)[0][0]
             for w in WIDTHS:
                 f = w / WW
