@@ -148,9 +148,37 @@ def stage_key():
         print("keyed", key, "bg", M.round(1).tolist())
     Image.fromarray(key_black_luma(load_rgb("M02b aurora.png"))).save(os.path.join(OUT, "keyed-aurora.png"))
     key_clouds()
+    key_clouds_soft()
 
 
 CLOUD_KEYS = ["cloud-a", "cloud-b", "cloud-c", "cloud-d", "cloud-e", "cloud-f"]
+SOFT_KEYS = ["cloud-tower", "cloud-puff-l", "cloud-puff-r", "cloud-bank-1", "cloud-bank-2",
+             "cloud-wisp-1", "cloud-wisp-2", "cloud-wisp-3"]
+
+
+def key_clouds_soft():
+    """The soft cloud set (M02e, delivered with alpha): a tower with one
+    ornament, two puff clusters, two long low banks and three wisps, told
+    apart by shape."""
+    rgba = clean_rgba("M02e clouds soft set transparent.png")
+    al = cv2.morphologyEx((rgba[..., 3] > 8).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(al, 8)
+    comps = [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 1500]
+    wisps = sorted([i for i in comps if st[i, 4] < 40000], key=lambda i: st[i, 1])
+    banks = sorted([i for i in comps if st[i, 2] > 1300], key=lambda i: st[i, 1])
+    rest = [i for i in comps if i not in wisps and i not in banks]
+    tower = max(rest, key=lambda i: st[i, 3])
+    puffs = sorted([i for i in rest if i != tower], key=lambda i: st[i, 0])
+    pad = 16
+    for name, i in zip(SOFT_KEYS, [tower] + puffs + banks + wisps):
+        x, y, w, h = st[i, :4]
+        x0, y0 = max(0, x - pad), max(0, y - pad)
+        x1, y1 = min(rgba.shape[1], x + w + pad), min(rgba.shape[0], y + h + pad)
+        part = rgba[y0:y1, x0:x1].copy()
+        mine = cv2.dilate((lab[y0:y1, x0:x1] == i).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+        part[..., 3] = np.where(mine, part[..., 3], 0)
+        Image.fromarray(part).save(os.path.join(OUT, f"keyed-{name}.png"))
+        print(" ", name, (int(x), int(y), int(w), int(h)))
 
 
 def key_clouds():
@@ -212,13 +240,23 @@ PLACE = [
     # master's size; widened and raised by sky_lotus() (pads below)
     ("sky",       "sky",          SKY_S, STAR[0] - (SKY_STAR[0] + SKY_PAD_X) * SKY_S, STAR[1] - (SKY_STAR[1] + SKY_PAD_TOP) * SKY_S, 0.12),
     ("aurora",    "aurora",       1.15,  -14,   -424,   0.22),  # its open pocket round the star
-    # the ornate clouds (M02c): parted to the sides of the star at the landing
+    # the clouds: soft ones (M02e) and ornate ones (M02c) layered, back to
+    # front; at the landing they are parted to the sides of the star and the
+    # banks lie low behind the mountains
+    ("cloud-wisp-1", "cloud-wisp-1", 0.62,   40,  -300,   0.24),
+    ("cloud-wisp-2", "cloud-wisp-2", 0.62,  700,   -80,   0.25),
+    ("cloud-wisp-3", "cloud-wisp-3", 0.62,  120,    40,   0.26),
     ("cloud-d",   "cloud-d",      0.62,  -40,   -150,   0.28),  # small, high left
     ("cloud-e",   "cloud-e",      0.62,  800,   -260,   0.30),  # small, high right
+    ("cloud-tower", "cloud-tower", 0.60, -330,    40,   0.31),  # the soft tower with its ornament
     ("cloud-a",   "cloud-a",      0.55,  620,     40,   0.32),  # the big ornate bank, upper right, off the edge
-    ("cloud-f",   "cloud-f",      0.62,  -60,    140,   0.36),  # small, left
+    ("cloud-puff-l", "cloud-puff-l", 0.60, -150,  200,   0.36),
+    ("cloud-f",   "cloud-f",      0.62,  -60,    140,   0.37),  # small, left
+    ("cloud-puff-r", "cloud-puff-r", 0.60,  760,  220,   0.39),
     ("cloud-b",   "cloud-b",      0.60, -200,    300,   0.40),  # medium, left of the star
-    ("cloud-c",   "cloud-c",      0.60,  780,    360,   0.45),  # medium, right of the star
+    ("cloud-c",   "cloud-c",      0.60,  780,    360,   0.42),  # medium, right of the star
+    ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),  # the long low banks, behind the ridges
+    ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
     ("hills",     "hills",        S0,      0,    194,   0.75),
@@ -341,7 +379,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS)
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS)
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -395,18 +433,31 @@ def sky_grade(im):
     return Image.fromarray(arr)
 
 
-def cloud_night(im, d):
+def cloud_night(im, d, key=""):
     """The ornate clouds are painted bright (lit for a sunset): dim them into
     the night. Darker and bluer the farther they are (lower depth), the gold
     kept but quieter, and a little see-through so the sky breathes through."""
-    far = np.clip((0.45 - d) / 0.17, 0, 1)  # 0 near (.45) .. 1 far (.28)
+    far = np.clip((0.47 - d) / 0.21, 0, 1)  # 0 near (.45) .. 1 far (.28)
     arr = np.array(im)
     lab = _lab(np.ascontiguousarray(arr[..., :3]))
-    lab[..., 0] *= 0.66 - 0.14 * far
+    # the soft set was painted night-lit already: dimmed less
+    lab[..., 0] *= (0.84 if key in SOFT_KEYS else 0.66) - 0.14 * far
     lab[..., 1] = 128 + (lab[..., 1] - 128) * (0.8 - 0.2 * far) + 2 * far
     lab[..., 2] = 128 + (lab[..., 2] - 128) * (0.8 - 0.25 * far) - 8 - 8 * far
     arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
-    arr[..., 3] = (arr[..., 3] * (0.94 - 0.18 * far)).astype(np.uint8)
+    al = arr[..., 3] * (0.94 - 0.18 * far)
+    if key.startswith("cloud-bank") or key.startswith("cloud-puff") or key == "cloud-tower":
+        # their flat painted bottoms read as a hard line over the sky:
+        # dissolve the lowest part of each into mist
+        rows = np.where((arr[..., 3] > 8).any(1))[0]
+        if len(rows):
+            r0, r1 = rows[0], rows[-1]
+            n = max(2, int((r1 - r0) * (0.45 if key.startswith("cloud-bank") else 0.3)))
+            ramp = np.ones(arr.shape[0])
+            ramp[r1 - n : r1 + 1] = np.linspace(1, 0, n + 1) ** 1.3
+            ramp[r1 + 1 :] = 0
+            al = al * ramp[:, None]
+    arr[..., 3] = al.astype(np.uint8)
     return Image.fromarray(arr)
 
 
@@ -441,7 +492,7 @@ def stage_grade(layers):
     out = []
     for key, im, x, y, d in layers:
         if key in CLOUDS:
-            out.append((key, cloud_night(im, d), x, y, d))
+            out.append((key, cloud_night(im, d, key), x, y, d))
             print("grade %-9s (night cloud grade)" % key)
             continue
         if key in SKY_GROUP:
@@ -499,15 +550,24 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    # a bank across the bottom of the view, behind the mountain's tip, open in
-    # the middle under the star where the light comes through (Burnell's
-    # landing); the far small ones dim, high, half behind the palms
+    # layered like Burnell's: long soft banks low behind the mountain's tip,
+    # the ornate banks and puff clusters stacked on them from both sides, the
+    # soft tower centred under the star (its ornament on the star's line),
+    # far wisps drifting high in the patterned sky
+    "cloud-bank-1": (-200, 1350, 1.25),
+    "cloud-bank-2": (-60, 1250, 1.1),
     "cloud-a": (-760, 1130, 1.55),  # the big ornate bank, off the left edge
     "cloud-f": (-60, 1060, 1.2),  # small, on the bank's upper edge
     "cloud-b": (640, 1060, 1.35),  # medium, behind the right cluster
     "cloud-c": (560, 1250, 1.75),  # medium, oversized, off the right edge
+    "cloud-tower": (130, 1000, 1.45),  # centred under the star
+    "cloud-puff-l": (-260, 880, 1.05),
+    "cloud-puff-r": (700, 820, 1.0),
     "cloud-d": (800, 330, 0.85),  # far, high right
     "cloud-e": (-40, 520, 0.8),  # far, left
+    "cloud-wisp-1": (560, 230, 1.3),
+    "cloud-wisp-2": (-80, 400, 1.25),
+    "cloud-wisp-3": (620, 610, 1.0),
 }
 
 
@@ -560,7 +620,7 @@ def stage_export(layers):
                 # shown bigger than placed at the hero camera: saved at that size, so it stays sharp
                 hs = CLOUD_HERO[key][2]
                 sc = dict((k_, sc_) for k_, _, sc_, *_ in PLACE)[key]
-                px = cloud_night(placed_rgba(key, key, sc * hs), d)
+                px = cloud_night(placed_rgba(key, key, sc * hs), d, key)
                 px = _sprites(key, px, 0, 0, crop=False)[0][0]
             for w in WIDTHS:
                 f = w / WW
