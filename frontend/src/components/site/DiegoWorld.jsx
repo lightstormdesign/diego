@@ -792,12 +792,23 @@ export const DiegoWorld = () => {
         sc.classList.toggle("snap-on", sc.scrollTop > descentPx - L.H * 0.4);
         // the chapters arrive over the dark floor
         if (veilRef.current) veilRef.current.style.opacity = String(0.55 * seg(S.ys, descentPx * 0.75, descentPx + L.H * 0.4));
-        const st = sc.scrollTop;
+        // the story, as Burnell's: each chapter is held in place over the
+        // world and fades in and out as you scroll past its stop (a small
+        // drift up, never a scroll), while the world zooms gently in behind,
+        // the nearest layers fastest, as if you were walking into it
+        // (the first chapter one screen after the descent ends, as his)
+        const cq = (S.ys - descentPx) / L.H;
+        S.storyZ = clamp01(cq / CHAPTERS.length);
         chapterRefs.current.forEach((el, i) => {
           if (!el) return;
-          const top = descentPx + i * L.H;
-          const d = Math.abs(st - top) / L.H;
-          el.style.opacity = String(clamp01(1.25 - d * 1.6));
+          const qi = cq - (i + 1);
+          const d = Math.abs(qi);
+          const o = d <= 0.22 ? 1 : d >= 0.5 ? 0 : (0.5 - d) / 0.28;
+          const ov_ = o.toFixed(3);
+          if (el.style.opacity !== ov_) el.style.opacity = ov_;
+          const pe = o > 0.6 ? "auto" : "none";
+          if (el.style.pointerEvents !== pe) el.style.pointerEvents = pe;
+          el.style.transform = `translateY(${(qi * -24).toFixed(1)}px)`;
         });
       }
       // the tilt's margin and the tilt itself ease in after the swap
@@ -825,6 +836,7 @@ export const DiegoWorld = () => {
           tx: REDUCE ? 0 : -S.tiltX * TILT_X * L.W * ov,
           ty: REDUCE ? 0 : -S.tiltY * TILT_Y * L.H * ov,
           hero: S.heroShown,
+          zoom: REDUCE ? 0 : S.storyZ || 0,
         });
         setFlies(1 - seg(ws, 1.0, 3.5), (C0 - cam) * (L.stageW / M2.data.world.w));
         return;
@@ -1046,16 +1058,27 @@ export const DiegoWorld = () => {
         ) : (
           <div className="relative">
             <div aria-hidden style={{ height: `${lay.phone ? DESCENT_SVH_PHONE : DESCENT_SVH}svh` }} className="descent-track" />
-            <section aria-label={`${ARTIST_NAME}'s story`}>
-              {CHAPTERS.map((s, i) => (
-                <div key={s.id} ref={(el) => (chapterRefs.current[i] = el)} className="world-chapter relative flex h-[100svh] items-center justify-center" style={{ opacity: 0 }}>
-                  <Chapter s={s} load={free} />
-                </div>
-              ))}
-            </section>
+            {/* one screen of scroll (and a snap stop) per chapter; the
+                chapters themselves are held over the world (below) */}
+            <div aria-hidden className="world-chapter relative h-[100svh]" />
+            {CHAPTERS.map((s) => (
+              <div key={s.id} aria-hidden className="world-chapter relative h-[100svh]" />
+            ))}
           </div>
         )}
       </div>
+
+      {/* the story chapters, held in place and faded by scroll position
+          (Burnell's): taps reach them only while one is showing */}
+      {phase === "world" && (
+        <section aria-label={`${ARTIST_NAME}'s story`} className="pointer-events-none absolute inset-0" style={{ height: "100svh" }}>
+          {CHAPTERS.map((s, i) => (
+            <div key={s.id} ref={(el) => (chapterRefs.current[i] = el)} className="world-chapter-face absolute inset-0 flex items-center justify-center" style={{ opacity: 0, pointerEvents: "none" }}>
+              <Chapter s={s} load={free} />
+            </div>
+          ))}
+        </section>
+      )}
 
       {/* computers: Follow the North Star, top right, on one line, with Click
           to enter under it: the portal only (gone as the flight starts) */}

@@ -44,6 +44,23 @@ const PART = 0.55;
 // the parting over the first 90% of that
 const B = WW / 941;
 const PART_RANGE = 0.9;
+// the frame closing in below the landing (world units, by the bottom)
+const PALM_IN = 110;
+const PALM_RIDE = 0.35; // how fast the palms rise below the landing, of their parallax
+const PLANTS_UP = 110;
+// the story: how much the nearest layer grows over all the chapters (Burnell's .5)
+const STORY_ZOOM = 0.5;
+// the sky's life: stars that twinkle one by one, and a few shooting stars
+const SPARKLES = (() => {
+  let seed = 91;
+  const r = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  return Array.from({ length: 22 }, () => ({ x: 40 + r() * 1000, y: -260 + r() * 900, s: 5 + r() * 7, d: 2.6 + r() * 4.2, o: -r() * 7 }));
+})();
+const SHOOTERS = [
+  { x: 820, y: -180, dur: 13, delay: -4 },
+  { x: 380, y: 60, dur: 19, delay: -12 },
+  { x: 960, y: 260, dur: 27, delay: -20 },
+];
 
 // seeded random (the same sky every visit)
 const rng = (seed) => () => {
@@ -144,10 +161,20 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     });
   }, [k]);
 
-  const place = (key, depth, yUnits, cam, tx, ty, h, sc = 1) => {
+  const place = (key, depth, yUnits, cam, tx, ty, h, sc = 1, left = 0, anchorBottom = false) => {
     const el = els.current[key];
     if (!el) return;
-    const y = (yUnits - off(cam, depth)) * k;
+    let y = (yUnits - off(cam, depth)) * k;
+    if (st.zoom > 0) {
+      // the story's zoom (Burnell's): each layer grows about the middle of
+      // the stage (the plants about its bottom), the nearest the most
+      const g = 1 + (depth / 1.35) * STORY_ZOOM * st.zoom;
+      const ax = lay.stageW / 2;
+      const ay = anchorBottom ? lay.stageH : lay.stageH / 2;
+      tx += (left + tx - ax) * (g - 1);
+      y += (y - ay) * (g - 1);
+      sc *= g;
+    }
     // only when it moved: an unchanged write still costs the compositor a commit
     const tf = `translate3d(${tx.toFixed(1)}px,${(y + ty).toFixed(1)}px,0)${sc !== 1 ? ` scale(${sc.toFixed(3)})` : ""}`;
     if (st.tf[key] !== tf) {
@@ -167,7 +194,8 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
 
   useImperativeHandle(ref, () => ({
     // cam: world units; T: seconds; tx, ty: the tilt (px, nearest layer); hero: geometry on
-    frame({ cam, T, tx, ty, hero }) {
+    frame({ cam, T, tx, ty, hero, zoom = 0 }) {
+      st.zoom = zoom;
       const tilt = (d) => (REDUCE ? 0 : ((d - 0.12) / (1.35 - 0.12)));
       // the palms frame the world from the first frame: above the landing
       // they hold their place on screen (their painted tops are cut, so they
@@ -195,13 +223,24 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           y = s.hero.y + (s.y - s.hero.y) * p;
           sc = s.hero.s + (1 - s.hero.s) * p;
         }
-        if (s.layer === "palms" && cam < C0) {
-          c = C0;
+        if (s.layer === "palms") {
+          // above the landing they hold the landing's height; below it they
+          // ride up slowly, staying beside you like Burnell's trees (which
+          // keep their full height and slide in through the whole descent)
+          c = cam < C0 ? C0 : C0 + (cam - C0) * PALM_RIDE;
         }
-        place(s.key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc);
+        // below the landing the frame closes in: by the bottom the palms have
+        // come in from the edges and the plants have risen further into view
+        if (cam > C0 && !REDUCE) {
+          const t = easeIO(seg(cam, C0, M2.BOTTOM));
+          if (s.layer === "palms") dx += (s.x < WW / 2 ? 1 : -1) * PALM_IN * t * k;
+          if (s.layer === "plants") y -= PLANTS_UP * t;
+        }
+        place(s.key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc, s.x * k, s.layer === "plants");
       }
-      place("star", STAR_DEPTH, STAR.y, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH));
-      place("summit", V2.summit.depth, V2.summit.y, cam, tx * tilt(V2.summit.depth), ty * tilt(V2.summit.depth));
+      place("star", STAR_DEPTH, STAR.y, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH), null, 1, STAR.x * k);
+      place("skyfx", STAR_DEPTH, 0, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH));
+      place("summit", V2.summit.depth, V2.summit.y, cam, tx * tilt(V2.summit.depth), ty * tilt(V2.summit.depth), null, 1, V2.summit.x * k);
       V2.falls.forEach((f, i) => place(`fall${i}`, f.depth, f.y0, cam, tx * tilt(f.depth), ty * tilt(f.depth)));
       place("flies", 1.0, 0, cam, tx * tilt(1), ty * tilt(1));
       if (hero !== st.geoOn) {
@@ -283,6 +322,16 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
                 />
               ))
             )}
+          {i === firstCloud && (
+            <div ref={(el) => (els.current.skyfx = el)} aria-hidden className="m2-layer absolute" style={{ left: 0, top: 0 }}>
+              {SPARKLES.map((p, j) => (
+                <i key={j} className="m2-sparkle" style={{ left: p.x * k, top: p.y * k, width: p.s * k, height: p.s * k, animationDuration: `${p.d.toFixed(2)}s`, animationDelay: `${p.o.toFixed(2)}s` }} />
+              ))}
+              {SHOOTERS.map((p, j) => (
+                <i key={`s${j}`} className="m2-shooter" style={{ left: p.x * k, top: p.y * k, width: 170 * k, animationDuration: `${p.dur}s`, animationDelay: `${p.delay}s` }} />
+              ))}
+            </div>
+          )}
           {i === firstCloud && (
             <div ref={(el) => (els.current.star = el)} className="m2-layer m2-star absolute" style={{ left: STAR.x * k, top: 0 }}>
               <i className="m2-star-glow" style={{ width: 520 * k, height: 520 * k }} />

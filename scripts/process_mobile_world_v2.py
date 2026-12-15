@@ -642,6 +642,10 @@ PARTING = {
     "part-10": (1, 0.45, 800, 650, 420),  # soft puffs off the right edge
     "part-12": (-1, 0.4, -70, 430, 300),  # soft puffs, left
 }
+# each parts toward the side it starts on (left of the middle to the left,
+# right of it to the right)
+for _k, (_d, _t, _x, _y, _w) in list(PARTING.items()):
+    PARTING[_k] = (-1 if _x + _w / 2 < WW / 2 else 1, _t, _x, _y, _w)
 # flipped left-right: his six and the far one (mirrored), and some of ours
 FLIPPED = {"part-1", "part-2", "part-3", "part-4", "part-5", "part-6", "cloud-far", "part-10"}
 # drawn at Burnell's widths (the art is painted to his shapes)

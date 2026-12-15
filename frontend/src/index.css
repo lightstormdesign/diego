@@ -499,6 +499,21 @@ html.world-home .film-grain { animation: none !important; }
 .m2-tw-a { animation: m2-tw 5.2s ease-in-out infinite; }
 .m2-tw-b { animation: m2-tw 7.4s ease-in-out infinite reverse; }
 @keyframes m2-tw { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* single stars that twinkle on their own: a soft point with a faint cross */
+.m2-sparkle { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; opacity: 0.15;
+  background: radial-gradient(circle, #fff 0 14%, rgba(255, 236, 200, 0.75) 22%, rgba(200, 210, 255, 0.18) 48%, transparent 70%);
+  animation: m2-sparkle 4s ease-in-out infinite; will-change: opacity, transform; }
+@keyframes m2-sparkle { 0%, 100% { opacity: 0.12; transform: translate(-50%, -50%) scale(0.55); } 45% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 60% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.9); } }
+/* shooting stars: a streak that crosses the high sky now and then */
+.m2-shooter { position: absolute; height: 2px; opacity: 0; border-radius: 2px; transform-origin: 100% 50%;
+  background: linear-gradient(90deg, transparent, rgba(220, 210, 255, 0.35) 55%, #fff8e6);
+  animation: m2-shoot 15s linear infinite; will-change: opacity, transform; }
+@keyframes m2-shoot {
+  0%, 93% { opacity: 0; transform: translate(0, 0) rotate(-32deg) scaleX(0.3); }
+  94% { opacity: 1; transform: translate(-40px, 25px) rotate(-32deg) scaleX(1); }
+  98% { opacity: 0.9; transform: translate(-300px, 188px) rotate(-32deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-360px, 225px) rotate(-32deg) scaleX(0.6); }
+}
 /* the aurora: a slow ripple and a breathing brightness (transform and opacity only) */
 .m2-shimmer { transform-origin: 50% 40%; animation: m2-shimmer 17s ease-in-out infinite; }
 @keyframes m2-shimmer {
@@ -595,9 +610,9 @@ html.world-home .film-grain { animation: none !important; }
   .lw-twinkle, .lw-star-halo, .lw-moth-path, .lw-moth, .lw-mist, .lw-falls-mist, .lw-breathe { animation: none !important; }
   .lw-breathe { opacity: 0.5; }
   .lw-shooting, .lw-flock, .lw-firefly, .lw-leaf-fall { display: none; }
-  .m2-tw-a, .m2-tw-b, .m2-shimmer, .m2-sway-l, .m2-sway-r, .m2-sway-p, .m2-star *, .m2-summit, .m2-fall-flow, .m2-mist, .m2-spray, .m2-geo-spin { animation: none !important; }
+  .m2-tw-a, .m2-tw-b, .m2-sparkle, .m2-shooter, .m2-shimmer, .m2-sway-l, .m2-sway-r, .m2-sway-p, .m2-star *, .m2-summit, .m2-fall-flow, .m2-mist, .m2-spray, .m2-geo-spin { animation: none !important; }
   .m2-geo { transition: none !important; }
-  .m2-spray { display: none; }
+  .m2-spray, .m2-shooter { display: none; }
   .world-hero > * > *, .world-hero > .hero-title { transition-duration: 0.01s !important; transition-delay: 0s !important; }
   .hero-v2 .v2-mark, .hero-v2 .v2-copy { transition-duration: 0.01s !important; transition-delay: 0s !important; filter: none !important; }
 }
