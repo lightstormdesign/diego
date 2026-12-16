@@ -266,9 +266,9 @@ PLACE = [
     # the static clouds: a far small one and a wisp high in the sky, and the
     # long low banks lying behind the mountains (Burnell's peaks rise out of
     # painted clouds)
-    ("cloud-far", "cloud-small",  0.50,  420,  -300,   0.26),  # Burnell's far cloud, high in the sky
-    ("cloud-bank-2", "cloud-bank-2", 0.75,  -20,   350,   0.45),
-    ("cloud-bank-1", "cloud-bank-1", 0.85,  -90,   430,   0.47),
+    ("cloud-far", "cloud-small",  0.50, 3000,      0,   0.26),  # Burnell's far cloud, high in the sky
+    ("cloud-bank-2", "cloud-bank-2", 0.75, 3000,     0,   0.45),
+    ("cloud-bank-1", "cloud-bank-1", 0.85, 3000,     0,   0.47),
     # Burnell's parting clouds (PARTING below), far tier: behind the mountain
     ("part-9",    "cloud-small",  0.60, 3000,      0,   0.24),
     ("part-12",   "cloud-puff-l", 0.60, 3000,      0,   0.28),
@@ -500,7 +500,17 @@ def cloud_night(im, d, key=""):
         lab[..., 2] = 128 + (lab[..., 2] - 128) * 0.92
         arr[..., :3] = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
         op = 0.8 + 0.15 * min(1.0, PARTING[key][1]) if key in PARTING else 0.8  # his .85 / .9 / .95
-        arr[..., 3] = (arr[..., 3] * op).astype(np.uint8)
+        al = arr[..., 3] * op
+        if key.startswith("cloud-bank"):
+            # the banks' flat painted bottoms dissolve into mist
+            rows = np.where((arr[..., 3] > 8).any(1))[0]
+            r0, r1 = rows[0], rows[-1]
+            n = max(2, int((r1 - r0) * 0.45))
+            ramp = np.ones(arr.shape[0])
+            ramp[r1 - n : r1 + 1] = np.linspace(1, 0, n + 1) ** 1.3
+            ramp[r1 + 1 :] = 0
+            al = al * ramp[:, None] * 0.92
+        arr[..., 3] = al.astype(np.uint8)
         return Image.fromarray(arr)
     far = np.clip((0.47 - d) / 0.21, 0, 1)  # 0 near (.45) .. 1 far (.28)
     lab = _lab(np.ascontiguousarray(arr[..., :3]))
@@ -615,9 +625,6 @@ FALLS = [{"x0": a, "x1": b, "y0": c + C0, "y1": d + C0, "depth": dict((k, dd) fo
 # Not a row of equals: the tall spiral cumulus is oversized and runs off the
 # right edge, the others overlap it and each other at different sizes.
 CLOUD_HERO = {
-    "cloud-far": ((941 - 320 - 200) * WW / 941, 110 * WW / 941, 200 / 314.0),  # Burnell's (mirrored), w 200 of his
-    "cloud-bank-2": (-200, 1170, 1.4),
-    "cloud-bank-1": (-260, 1300, 1.25),
 }
 
 # Burnell's parting clouds (burnellwebsite WorldHome.jsx PARTING_CLOUDS), his
@@ -641,11 +648,17 @@ PARTING = {
     "part-9": (-1, 0.25, 120, 250, 190),  # tiny, far, high left
     "part-10": (1, 0.45, 800, 650, 420),  # soft puffs off the right edge
     "part-12": (-1, 0.4, -70, 430, 300),  # soft puffs, left
+    # and the rest part too: Burnell's far cloud, and the long low banks by
+    # the mountains, one to each side, reaching far enough to leave the frame
+    "cloud-far": (1, 0.3, (941 - 320 - 200) * B, 110 * B, 200 * B),
+    "cloud-bank-2": (1, 1.6, -200, 1170, 1568),
+    "cloud-bank-1": (-1, 1.6, -260, 1300, 1588),
 }
 # each parts toward the side it starts on (left of the middle to the left,
 # right of it to the right)
 for _k, (_d, _t, _x, _y, _w) in list(PARTING.items()):
-    PARTING[_k] = (-1 if _x + _w / 2 < WW / 2 else 1, _t, _x, _y, _w)
+    if not _k.startswith("cloud-bank"):  # the banks span the width: one each way, as set
+        PARTING[_k] = (-1 if _x + _w / 2 < WW / 2 else 1, _t, _x, _y, _w)
 # flipped left-right: his six and the far one (mirrored), and some of ours
 FLIPPED = {"part-1", "part-2", "part-3", "part-4", "part-5", "part-6", "cloud-far", "part-10"}
 # drawn at Burnell's widths (the art is painted to his shapes)
@@ -696,8 +709,7 @@ def stage_export(layers):
         if key in PARTING:
             _, _, px_, py_, pw_ = PARTING[key]
             CLOUD_HERO[key] = (round(px_, 1), round(py_, 1), pw_ / im.width)
-        if key == "cloud-far":
-            CLOUD_HERO[key] = (CLOUD_HERO[key][0], CLOUD_HERO[key][1], 200 * B / im.width)
+
     sprites, total = [], {w: 0 for w in WIDTHS}
     for key, im, x, y, d in layers:
         cloud = key in CLOUD_HERO
