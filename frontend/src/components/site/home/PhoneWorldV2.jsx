@@ -59,9 +59,7 @@ const halfMask = (s, half) => {
   return { WebkitMaskImage: g, maskImage: g };
 };
 // the frame closing in below the landing (world units, by the bottom)
-const PALM_IN = 120; // world units each palm comes in from its edge by the bottom
-const PALM_DOWN = 170; // ...and sinks
-const PALM_GROW = 0.18; // ...and grows (of its size)
+const PALM_IN = 216; // world units each palm slides in from its side by the bottom (Burnell's trees: a fifth of the width)
 const PALM_EDGE = 24; // px: how far off screen each palm's cut outer edge always stays
 const PLANTS_UP = 110;
 // the story: how much the nearest layer grows over all the chapters (Burnell's .5)
@@ -250,18 +248,15 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           sc = s.hero.s + (1 - s.hero.s) * p;
         }
         if (s.layer === "palms") {
-          // the palms frame you all the way down: from the first scroll they
-          // slowly grow, sink and come further into frame from their edges
-          // (each grows about its outer top corner), never riding up
+          // the palms frame you all the way down, as Burnell's trees: held
+          // in place on screen (never riding up or sinking), they close in
+          // from each side over the whole descent (smoothstep, from the first
+          // scroll); they grow only with the story's zoom
           c = C0;
           if (!REDUCE) {
             const u = seg(cam, M2.HERO, M2.BOTTOM);
-            const e = 1 - (1 - u) * (1 - u); // under way from the first scroll
-            const left = s.x < WW / 2;
-            sc = 1 + PALM_GROW * e;
-            y += PALM_DOWN * e;
-            dx += (left ? 1 : -1) * PALM_IN * e * k;
-            if (!left) dx -= s.w * k * (sc - 1);
+            const e = u * u * (3 - 2 * u);
+            dx += (s.x < WW / 2 ? 1 : -1) * PALM_IN * e * k;
           }
         }
         // below the landing the plants rise further into view

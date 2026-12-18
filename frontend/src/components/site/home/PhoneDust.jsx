@@ -65,6 +65,11 @@ const PhoneDust = forwardRef(function PhoneDust({ src }, ref) {
   useImperativeHandle(
     ref,
     () => ({
+      debug() {
+        const s = st.current;
+        const lit = s.els.filter((el) => el.style.opacity !== "0").length;
+        return `${s.els.length} specks, ${lit} lit, box ${boxRef.current ? boxRef.current.style.visibility || "?" : "-"}`;
+      },
       // t: seconds since the tap; glow: the timeline's star glow;
       // win: the screen's window onto the stage (uv); W, H: the screen;
       // T: wall time (twinkle); P: the phone TIMING

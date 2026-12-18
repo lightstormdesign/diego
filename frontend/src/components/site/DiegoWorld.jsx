@@ -52,6 +52,7 @@ import { M2, PhoneWorldV2, phoneLayerUrls } from "@/components/site/home/PhoneWo
 
 const DESKTOP = typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const REDUCE = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dbgOn = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("dbg");
 const PHONE_ASSETS = typeof window !== "undefined" && Math.min(window.screen.width, window.screen.height) < 700;
 const NO_H264 = typeof document !== "undefined" && !document.createElement("video").canPlayType('video/mp4; codecs="avc1.640028"');
 
@@ -256,6 +257,23 @@ export const DiegoWorld = () => {
   const songRef = useRef(null);
   const canvasRef = useRef(null);
   const dustRef = useRef(null);
+  const dbgRef = useRef(null);
+  // the portal stays black until its still and Diego's photo are both in,
+  // then fades in whole: nothing pops in late (his guitar did)
+  const posterRef = useRef(null);
+  const [portalIn, setPortalIn] = useState(0);
+  const piecesIn = useRef(new Set());
+  const portalPiece = useCallback((k) => {
+    piecesIn.current.add(k);
+    setPortalIn(piecesIn.current.size);
+  }, []);
+  useEffect(() => {
+    // already decoded from the cache before React listened
+    if (posterRef.current?.complete) portalPiece("poster");
+    if (cutoutRef.current?.complete) portalPiece("cutout");
+    const t = setTimeout(() => setPortalIn(2), 2500); // never held longer
+    return () => clearTimeout(t);
+  }, [portalPiece]);
   const portalUiRef = useRef(null);
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
@@ -714,6 +732,20 @@ export const DiegoWorld = () => {
           cutoutRef.current.style.opacity = String(Math.round(on * 1000) / 1000);
         }
         if (L.phone && dustRef.current) dustRef.current.render({ t, glow: tl.glow, win: L.win, W: L.W, H: L.H, T, P: TIM });
+        if (dbgRef.current && nowMs - (S.dbgAt || 0) > 150) {
+          // ?dbg=1: what the intro is doing, live on the phone
+          S.dbgAt = nowMs;
+          const v = flightRef.current;
+          const cs = cutoutRef.current ? getComputedStyle(cutoutRef.current) : null;
+          dbgRef.current.textContent = [
+            `phase ${phase} phone ${L.phone} W ${L.W} H ${L.H}`,
+            `t ${t.toFixed(2)} ft ${ft.toFixed(2)} dprog ${tl.dprog.toFixed(2)} glow ${tl.glow.toFixed(2)}`,
+            `cutout set ${cutoutRef.current ? cutoutRef.current.style.opacity : "-"} shown ${cs ? cs.opacity : "-"} vis ${cs ? cs.visibility : "-"}`,
+            `gl ${S.gl ? "yes" : "no"} useGL ${useGL ? "yes" : "no"} dust ${dustRef.current ? dustRef.current.debug() : "none"}`,
+            `video op ${v ? v.style.opacity : "-"} t ${v ? v.currentTime.toFixed(2) : "-"} broken ${!!S.broken} test ${S.test ?? "-"}`,
+            `tap ${S.tapAt ? S.tapAt.toFixed(2) : "-"} now ${now.toFixed(2)} build dust2`,
+          ].join("\n");
+        }
         if (useGL) {
           if ((t > 0 || ft > 0) && !revealed && !(TIM.cut && ft >= REVEAL_END)) {
             S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr, P: TIM });
@@ -963,11 +995,11 @@ export const DiegoWorld = () => {
     <div ref={rootRef} className="diego-world fixed inset-0 overflow-hidden bg-[var(--sm-black)]" data-phase={phase}>
       {/* the intro stage: portal loop, flight, Diego */}
       {
-        <div ref={stageRef} className="pointer-events-none absolute" style={stageStyle}>
+        <div ref={stageRef} className="pointer-events-none absolute" style={{ ...stageStyle, opacity: portalIn >= 2 ? 1 : 0, transition: "opacity 0.6s ease" }}>
           {/* the loop's still, under it: the loop itself stays invisible
               until it is really playing (Burnell's), so a phone that holds
               video back (Low Power Mode) shows this, never a play button */}
-          <img src={media.loopPoster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+          <img ref={posterRef} src={media.loopPoster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" onLoad={() => portalPiece("poster")} onError={() => portalPiece("poster")} />
           <video
             key={lay.phone ? "phone" : "wide"}
             ref={loopRef}
@@ -991,7 +1023,7 @@ export const DiegoWorld = () => {
           {/* iOS: a near-invisible layer over playing video keeps it composited */}
           <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.012)" }} />
           <img ref={landingRef} src={glFailed ? media.landingSoft : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
-          <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} />
+          <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} onLoad={() => portalPiece("cutout")} onError={() => portalPiece("cutout")} />
         </div>
       }
 
@@ -1059,6 +1091,7 @@ export const DiegoWorld = () => {
           Safari can report differently from innerHeight): Diego's drawn copy
           lands exactly on his image, so nothing shifts at the tap */}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }} />
+      {dbgOn && <pre ref={dbgRef} className="pointer-events-none fixed left-2 top-16 z-[999] whitespace-pre rounded bg-black/80 p-2 text-[10px] leading-tight text-lime-300" />}
       {lay.phone && phase !== "world" && (
         <div className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }}>
           <PhoneDust ref={dustRef} src={MEDIA.phone.cutout} />
