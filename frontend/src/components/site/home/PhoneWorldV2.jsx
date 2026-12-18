@@ -24,7 +24,8 @@ export const M2 = {
   C0: V2.camera.landing,
   HERO: V2.camera.hero,
   BOTTOM: V2.camera.bottom,
-  count: V2.sprites.length,
+  // a split bank (SPLIT below) is two images
+  count: V2.sprites.length + V2.sprites.filter((s) => s.part && s.hero && s.key.startsWith("cloud-bank")).length,
 };
 
 const REDUCE = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -48,16 +49,9 @@ const PART_RANGE = 0.9;
 // middle of the view at the opening, the left half parting left, the right
 // half right (every cloud parts to the side it is on)
 const SPLIT = (s) => !!(s.part && s.hero && s.key.startsWith("cloud-bank"));
-const splitAt = (s) => clamp01((WW / 2 - s.hero.x) / (s.w * s.hero.s));
-// a soft cut (not a straight edge): each half thins out across the middle
-const SPLIT_FEATHER = 9; // % of the bank's width, each side of the split
-const halfMask = (s, half) => {
-  const m = splitAt(s) * 100;
-  const a = (m - SPLIT_FEATHER).toFixed(1);
-  const b = (m + SPLIT_FEATHER).toFixed(1);
-  const g = half === "L" ? `linear-gradient(to right, #000 ${a}%, transparent ${b}%)` : `linear-gradient(to right, transparent ${a}%, #000 ${b}%)`;
-  return { WebkitMaskImage: g, maskImage: g };
-};
+// Each half is its own image with the soft cut baked into its alpha (no CSS
+// mask: masks cost graphics memory on Android; scripts/split_cloud_banks.py,
+// split at the middle of the view at the opening, feathered 9% each side)
 // the frame closing in below the landing (world units, by the bottom)
 const PALM_IN = 216; // world units each palm slides in from its side by the bottom (Burnell's trees: a fifth of the width)
 const PALM_EDGE = 24; // px: how far off screen each palm's cut outer edge always stays
@@ -134,7 +128,8 @@ const FLIES = [
 // the layer files a screen this wide will ask for (the same choice as below)
 export const phoneLayerUrls = (W) => {
   const big = W * Math.min(window.devicePixelRatio || 1, 2) > 800;
-  return [...new Set(V2.sprites.map((s) => `/world-m2/${s.key}-${big ? 1080 : 750}.webp`))];
+  const keys = V2.sprites.flatMap((s) => (SPLIT(s) ? [s.key + "L", s.key + "R"] : [s.key]));
+  return [...new Set(keys.map((key) => `/world-m2/${key}-${big ? 1080 : 750}.webp`))];
 };
 
 export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad }, ref) {
@@ -299,7 +294,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     },
   }));
 
-  const srcOf = (s) => `/world-m2/${s.key}-${big ? 1080 : 750}.webp`;
+  const srcOf = (s, half = "") => `/world-m2/${s.key}${half}-${big ? 1080 : 750}.webp`;
   const box = (x, w, h) => ({ left: x * k, top: 0, width: w * k, height: h * k });
   const firstCloud = V2.sprites.findIndex((s) => s.layer.startsWith("cloud"));
   const summitIdx = V2.sprites.findIndex((s) => s.layer === "mountain");
@@ -312,11 +307,11 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
       key={s.key + (half || "")}
       ref={(el) => (els.current[s.key + (half || "")] = el)}
       className={`world-layer m2-layer absolute m2-${s.layer}`}
-      style={{ ...box(s.x, s.w, s.h), ...(half ? halfMask(s, half) : null) }}
+      style={box(s.x, s.w, s.h)}
     >
       {load && (
         <img
-          src={srcOf(s)}
+          src={srcOf(s, half)}
           alt=""
           draggable={false}
           decoding="async"
