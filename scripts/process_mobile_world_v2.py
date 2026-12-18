@@ -276,8 +276,6 @@ PLACE = [
     ("part-2",    "cloud-medium", 0.60, 3000,      0,   0.30),
     ("part-10",   "cloud-puff-r", 0.60, 3000,      0,   0.32),
     ("part-7",    "cloud-tower",  0.60, 3000,      0,   0.34),
-    ("part-13",   "cloud-small",  0.60, 3000,      0,   0.34),
-    ("part-14",   "cloud-medium", 0.60, 3000,      0,   0.36),
     ("ridges",    "ridges",       S0,      0,    175,   0.50),
     ("mountain",  "mountain",     S0,      0,     88,   0.62),
     # middle tier: in front of the mountain
@@ -434,7 +432,7 @@ def stage_align():
 
 # ---------------------------------------------------------------- grading
 GRADE_STRENGTH = 0.55
-CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 15) if i != 11} | {"cloud-far"}
+CLOUDS = set(CLOUD_KEYS) | set(SOFT_KEYS) | {f"part-{i}" for i in range(1, 13) if i != 11} | {"cloud-far"}
 SKY_GROUP = {"sky", "aurora"} | CLOUDS
 
 
@@ -639,22 +637,16 @@ PARTING = {
     # his table, mirrored (x -> 941 - x - w, each to the other side)
     "part-1": (1, 0.35, (941 - 400 - 300) * B, 470 * B, 300 * B),  # far, small
     "part-2": (-1, 0.35, (941 - 580 - 320) * B, 560 * B, 320 * B),  # far, medium
-    # part-3, -5, -8, -10, -13 and -14 sit where the painted clouds are in the
-    # dragonfly's wings in the transition's middle frame, so the world seen
-    # through the wings is the world the transition lands on
-    # (docs/transition/phone-dragonfly-keyframe-1080x1920.png)
-    "part-3": (1, 0.65, 380, 850, 490),  # middle, large (was Burnell's, mirrored)
+    "part-3": (1, 0.65, (941 - 320 - 470) * B, 680 * B, 470 * B),  # middle, large
     "part-4": (-1, 0.65, (941 - 660 - 400) * B, 790 * B, 400 * B),  # middle, small
-    "part-5": (1, 1.0, 190, 1050, 740),  # near, medium: the long low row
+    "part-5": (1, 1.0, (941 - 340 - 640) * B, 930 * B, 640 * B),  # near, medium
     "part-6": (-1, 1.0, (941 - 620 - 680) * B, 1120 * B, 680 * B),  # near, large
     # more, so it isn't a tidy six: other spots, bigger and smaller,
     # overlapping (left, top, width in stage px)
     "part-7": (1, 0.5, 560, 470, 560),  # the soft tower, right of the star, over it
-    "part-8": (1, 0.65, 750, 995, 380),  # right, middle
+    "part-8": (1, 0.65, 690, 1000, 520),  # right, middle
     "part-9": (-1, 0.25, 120, 250, 190),  # tiny, far, high left
-    "part-10": (1, 0.45, 620, 630, 470),  # soft puffs, big, upper right
-    "part-13": (1, 0.3, 500, 680, 270),  # small, by the star's lower right
-    "part-14": (-1, 0.4, 290, 795, 300),  # small, left of the middle
+    "part-10": (1, 0.45, 800, 650, 420),  # soft puffs off the right edge
     "part-12": (-1, 0.4, -70, 430, 300),  # soft puffs, left
     # and the rest part too: Burnell's far cloud, and the long low banks by
     # the mountains, one to each side, reaching far enough to leave the frame
