@@ -66,11 +66,12 @@ export const TIMING = {
     rim: 0,
     dimFrom: 99, // no veil: the clip ends painted
     dimTo: 100,
-    softFrom: 6.9,
-    softTo: 7.5,
+    softFrom: 99, // no soft frame either
+    softTo: 100,
     heroAt: 7.0,
-    start: 7.5,
-    dur: 0.8, // ends 8.3s; the world is ready under it at 8.5s
+    start: 99, // no painted reveal: the clip ends on the world itself
+    dur: 0,
+    cut: true, // ...so the world takes over at the clip's end (sharp, same view)
   },
 };
 // the layered world is ready (under the soft painting) 0.2s after the reveal ends

@@ -342,25 +342,25 @@ html.world-home .film-grain { animation: none !important; }
 .portal-prompt.left-1\/2 { animation-name: portal-in-c; }
 @keyframes portal-in-c { from { opacity: 0; } to { opacity: 1; } }
 
-/* the touch portal's pill (the prototype's #start) */
-.portal-start {
-  background: rgba(5, 6, 10, 0.3);
-  border: 1px solid rgba(246, 239, 227, 0.5);
-  color: var(--sm-white);
-  font: italic 500 clamp(1.3rem, 2.4vw, 1.9rem) / 1 "Cormorant Garamond", Georgia, serif;
-  padding: 1rem 1.9rem;
-  border-radius: 999px;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  text-shadow: 0 0 16px rgba(243, 210, 139, 0.5);
-  box-shadow: 0 0 24px -6px rgba(243, 210, 139, 0.45);
-  transition: opacity 0.6s, border-color 0.3s;
-  animation: portal-in-c 1.4s ease 0.4s both;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+/* the touch portal (Burnell's): the whole screen is the button; the title
+   comes out of a soft blur, then Tap to Enter opens up */
+.portal-tap { -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: opacity 0.3s ease; }
+.portal-tap:focus-visible .portal-tap-word { outline: 1px solid var(--sm-gold-light); outline-offset: 6px; }
+.portal-tap-title { animation: tap-title-in 2.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s both; }
+.portal-tap-word { animation: tap-word-in 2s cubic-bezier(0.2, 0.7, 0.2, 1) 2s both; }
+.portal-tap-line { animation: portal-in-c 1.6s ease 2.4s both; }
+@keyframes tap-title-in { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: blur(0); } }
+@keyframes tap-word-in {
+  from { opacity: 0; letter-spacing: 0.12em; filter: blur(6px); }
+  to { opacity: 1; letter-spacing: 0.42em; filter: blur(0); }
 }
-.portal-start:hover, .portal-start:active { border-color: var(--sm-white); }
-.portal-start:focus-visible { outline: 2px solid var(--sm-white); outline-offset: 4px; }
+
+/* iOS draws its own play button over a muted video it won't start (Low
+   Power Mode): never on ours (the tap starts everything) */
+.diego-world video::-webkit-media-controls,
+.diego-world video::-webkit-media-controls-start-playback-button,
+.diego-world video::-webkit-media-controls-overlay-play-button,
+.diego-world video::-webkit-media-controls-panel { display: none !important; -webkit-appearance: none; opacity: 0 !important; }
 
 /* the story's chapters on computers: a spread, photo left, words right */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
@@ -603,7 +603,7 @@ html.world-home .film-grain { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .animate-breathe, .animate-kenburns, .animate-glow-pulse, .animate-text-glow-pulse, .haze-drift, .marquee-track,
   .animate-cue-bob, .chevron-cascade, .animate-wordmark-float, .sacred-geometry-spin, .film-grain,
-  .world-progress-drop::after, .world-hint-line, .portal-prompt, .portal-start {
+  .world-progress-drop::after, .world-hint-line, .portal-prompt, .portal-tap-title, .portal-tap-word, .portal-tap-line {
     animation: none !important;
   }
   .mark-breathe { animation: none; opacity: 0.55; }

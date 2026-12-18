@@ -42,7 +42,7 @@ export const PAGES = [
       { key: "intro", label: "Short intro", type: "textarea", hint: "Two or three sentences." },
       { key: "title", label: "Big script line (top right)", type: "text", placeholder: "Follow the North Star" },
       { key: "portalPromptDesktop", label: "Portal prompt on computers", type: "text", placeholder: "Scroll to follow the North Star" },
-      { key: "portalButton", label: "Portal button on phones", type: "text", placeholder: "Follow the North Star" },
+      { key: "portalPromptPhone", label: "Tap prompt on phones", type: "text", placeholder: "Tap to Enter" },
     ],
   },
   {

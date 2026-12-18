@@ -4,7 +4,7 @@ import { WorldProgress } from "@/components/site/WorldProgress";
 import { NorthStarMarkImage } from "@/components/site/NorthStarMark";
 import { JoinListButton } from "@/components/site/Forms";
 import { useTilt } from "@/hooks/useTilt";
-import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_BUTTON, PORTAL_PROMPT_DESKTOP, WORLD } from "@/data/site";
+import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_PROMPT_DESKTOP, PORTAL_PROMPT_PHONE, WORLD } from "@/data/site";
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
@@ -73,6 +73,7 @@ const WARM_DELAY_MS = 800;
 const WARM_FALLBACK_MS = 3500;
 const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
 const CROSSFADE = 0.25; // loop -> flight
+const CUT_FADE_S = 0.6; // phones: the clip's last frame -> the world
 const PULL_S = 1.6; // a portrait computer window: the pull-back from the stage to the whole world (on waking)
 const OVERSCAN = 0.016; // just enough margin that the tilt never shows an edge (no push-in)
 const TILT_X = 0.008; // of the screen's width, nearest layer, full tilt
@@ -87,7 +88,7 @@ const isPhone = (W, H) => !DESKTOP && W < H;
 const kit = (L) => {
   const M = L.phone ? MEDIA.phone : MEDIA;
   const P = L.phone ? TIMING.phone : TIMING.desktop;
-  return { M, P, FLIGHT_END: M.transitionDuration, REVEAL_END: revealEnd(P) };
+  return { M, P, FLIGHT_END: M.transitionDuration, REVEAL_END: P.cut ? M.transitionDuration - 0.05 : revealEnd(P) };
 };
 
 // Fireflies over the flight (MOBILE_ADDENDUM.md §6): a few, slow, low in the
@@ -677,7 +678,7 @@ export const DiegoWorld = () => {
           }
         }
         // the reveal done: its last frame is the soft landing, held as an image
-        const revealed = ft >= TIM.start + TIM.dur + 0.05;
+        const revealed = !TIM.cut && ft >= TIM.start + TIM.dur + 0.05;
         if (landSoftRef.current) landSoftRef.current.style.opacity = revealed ? "1" : "0";
         // Diego: his own image at rest; the shader dissolves him
         if (cutoutRef.current) {
@@ -685,7 +686,7 @@ export const DiegoWorld = () => {
           cutoutRef.current.style.opacity = String(on);
         }
         if (S.gl && S.gl.ready) {
-          if ((t > 0 || ft > 0) && !revealed) {
+          if ((t > 0 || ft > 0) && !revealed && !(TIM.cut && ft >= REVEAL_END)) {
             S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr, P: TIM });
             glCleared = false;
           } else if (!glCleared) {
@@ -698,6 +699,11 @@ export const DiegoWorld = () => {
         // the swap: the world's layers are in place under the soft painting
         // once they're in (12.4s; phones 10.2s)
         const ready = S.layersIn >= (L.phone ? M2.count : total);
+        // a cut has no reveal to load under: ask for the layers well before the end
+        if (TIM.cut && t > 0 && ft >= REVEAL_END - 3 && !S.layersAsked) {
+          S.layersAsked = nowMs;
+          setLoadLayers(true);
+        }
         if (ft >= REVEAL_END - 0.001 && t > 0) {
           if (!S.layersAsked) {
             S.layersAsked = nowMs;
@@ -720,9 +726,11 @@ export const DiegoWorld = () => {
       // the world is under the soft painting, at the landing; scroll is free
       // at once (the hero has been read) and the first scroll wakes it
       const freeAt = 0;
-      if (worldRef.current && shownWorld !== 1) {
-        shownWorld = 1;
-        worldRef.current.style.opacity = "1";
+      // (a cut crossfades the clip's last frame into it: same view, its own colour)
+      const wOp = TIM.cut && !REDUCE ? Math.round(ease(ws / CUT_FADE_S) * 100) / 100 : 1;
+      if (worldRef.current && shownWorld !== wOp) {
+        shownWorld = wOp;
+        worldRef.current.style.opacity = String(wOp);
       }
       if (S.gl && !glCleared) {
         S.gl.clear();
@@ -731,7 +739,8 @@ export const DiegoWorld = () => {
       if (!S.wakeAt && S.freeAt && sc.scrollTop > 2) S.wakeAt = now;
       const wakeS = S.wakeAt ? now - S.wakeAt : 0;
       const wk = S.wakeAt ? (REDUCE ? 1 : ease(wakeS / WAKE_S)) : 0;
-      let dimV = DIM * (1 - wk);
+      // a cut lands on the world undimmed (the hero's own rest dims it below)
+      let dimV = TIM.cut ? 0 : DIM * (1 - wk);
       if (L.phone) {
         if (!S.restOffAt && sc.scrollTop > 2) S.restOffAt = now;
         const rin = REDUCE ? 1 : ease(seg(ws, HERO_AT_PHONE - 0.2, HERO_AT_PHONE + 1.6));
@@ -741,7 +750,7 @@ export const DiegoWorld = () => {
         if (heroSoftRef.current) heroSoftRef.current.style.opacity = String(Math.round(rest * 200) / 200);
       }
       setDim(dimV);
-      if (landSoftRef.current) landSoftRef.current.style.opacity = String(1 - wk);
+      if (landSoftRef.current) landSoftRef.current.style.opacity = TIM.cut ? "0" : String(1 - wk);
       if (wk >= 1) {
         // the intro stage (portal loop, flight, Diego) is done: not drawn at all
         if (stageRef.current && stageRef.current.style.visibility !== "hidden") {
@@ -1107,14 +1116,26 @@ export const DiegoWorld = () => {
             data-testid="portal-start"
           />
         ) : (
+          // phones (Burnell's): the whole screen takes the tap; the title in
+          // script, small, and Tap to Enter under it, his size and breathing
           <button
             type="button"
             onClick={begin}
-            className={`portal-start pointer-events-auto absolute ${portrait ? "bottom-[7%] left-1/2 -translate-x-1/2" : "bottom-[13%] left-[8%]"}`}
+            aria-label={`Enter ${ARTIST_NAME}'s world`}
+            className="portal-tap pointer-events-auto absolute inset-0 flex flex-col items-center bg-transparent outline-none"
             style={{ visibility: phase === "portal" ? undefined : "hidden" }}
             data-testid="portal-start"
           >
-            {PORTAL_BUTTON}
+            <span className="relative mt-[12svh] flex w-full flex-col items-center">
+              <span className="portal-tap-title font-script text-[2.1rem] leading-[1.1] text-[var(--sm-gold-light)] text-legible">{HERO_TITLE}</span>
+              <span className="mt-4 flex items-center gap-3 text-[var(--sm-gold-light)]" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
+                <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-r from-transparent to-[var(--sm-gold)]" />
+                <span className="portal-tap-word font-label text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
+                  {PORTAL_PROMPT_PHONE}
+                </span>
+                <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-l from-transparent to-[var(--sm-gold)]" />
+              </span>
+            </span>
           </button>
         )}
       </div>

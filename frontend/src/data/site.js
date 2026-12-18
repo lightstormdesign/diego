@@ -43,7 +43,7 @@ export const HERO_INTRO = home.intro;
 // His focus song's title (intake: the ONE song that represents his world)
 export const HERO_TITLE = home.title;
 export const PORTAL_PROMPT_DESKTOP = home.portalPromptDesktop;
-export const PORTAL_BUTTON = home.portalButton;
+export const PORTAL_PROMPT_PHONE = home.portalPromptPhone;
 
 export const SOCIALS = links.socials;
 export const MASTERMIND = { ...links.mastermind, ...mastermind };
