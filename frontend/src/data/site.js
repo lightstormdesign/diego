@@ -165,7 +165,7 @@ export const INTRO_MEDIA = {
   // phones: their own 9:16 portal and transition (MOBILE_ADDENDUM.md,
   // MOBILE_TRANSITION.md), every file on the same 9:16 stage
   phone: {
-    loop: "/diego-portal-loop-mobile.mp4",
+    loop: "/diego-portal-loop-mobile-v2.mp4",
     loopWebm: "/diego-portal-loop-mobile.webm",
     loopPoster: "/diego-portal-poster-mobile-v2.webp",
     transition: "/diego-transition-mobile-v5.mp4",

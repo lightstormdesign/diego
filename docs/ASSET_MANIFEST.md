@@ -21,8 +21,8 @@ These come from `assets/mobile/`; see `docs/MOBILE_ADDENDUM.md`.
 
 | Site file | Master | Notes |
 |---|---|---|
-| `diego-portal-loop-mobile.mp4` / `.webm` | `mobile/video/diego-portal-loop-mobile.*` | 608×1080 for now; a 1080×1920 re-export will replace it under the same name |
-| `diego-portal-poster-mobile-v2.webp` | first frame of `diego-portal-loop-mobile.mp4` (608×1080, so the still matches the loop exactly) | v2: the old still did not match the loop |
+| `diego-portal-loop-mobile-v2.mp4` / `diego-portal-loop-mobile.webm` | `mobile/video/diego-portal-loop-mobile.*` | 608×1080 for now. v2 mp4: re-encoded from full range (yuvj420p, which Android and some iPhones draw darker, so the loop dimmed as it took over from its still) to standard range, x264 CRF 19, no B-frames, bt709 tags, faststart. Every video must be standard (tv) range |
+| `diego-portal-poster-mobile-v2.webp` | first frame of the phone portal loop (608×1080, so the still matches the loop exactly) | v2: the old still did not match the loop |
 | `diego-portal-cutout-mobile.webp` | `portal/diego-portal-cutout.png` | Cropped to its box, placed at 193, 660, 829×1260 on the 1080×1920 stage (checked against the preview: 1.6/255) |
 | `diego-transition-mobile-v5.mp4` / `.webm` | `docs/transition/` (two Higgsfield/Kling clips: jungle → dragonfly, dragonfly → painted landing) | Clip 2 opens matched to clip 1's last frame (exposure, edges and local contrast, smooth maps easing out over 1s: Kling rendered it darker and crisper), then a 3-frame blend at the seam, 6.96s, x264 CRF 29 preset slower, no B-frames (some Android decoders showed frames out of order) (3.0 MB) / VP9 CRF 40 (2.1 MB), keyframe every 2s, bt709, faststart, no audio |
 | `diego-transition-mobile-v2-first.webp` | first frame of the clip | Poster |
