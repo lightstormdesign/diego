@@ -59,9 +59,9 @@ export const TIMING = {
     ...LOOK,
     star: [0.5, 0.2435],
     aspect: 9 / 16,
-    dissolve: 0.6, // births over the first 0.54s
-    travel: 0.85, // flare builds from 0.51s, peaks at 1.39s
-    flareFade: 0.25, // gone by ~1.64s
+    dissolve: 1.2, // births over the first 1.08s
+    travel: 1.62, // the dust reaches the star at 2.7s (the clip's star holds still to 3.3s)
+    flareFade: 0.3, // gone by 3.0s
     flare: 0,
     rim: 0,
     dimFrom: 99, // no veil: the clip ends painted

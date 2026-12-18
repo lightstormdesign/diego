@@ -9,7 +9,7 @@ import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_T
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
-import { M2, PhoneWorldV2 } from "@/components/site/home/PhoneWorldV2";
+import { M2, PhoneWorldV2, phoneLayerUrls } from "@/components/site/home/PhoneWorldV2";
 
 // Diego's Home: the portal, the flight into his world, the landing at the
 // North Star, and the descent into his story (down only, never up first). One timeline, a pure function
@@ -404,9 +404,18 @@ export const DiegoWorld = () => {
               v.src = S.blob;
               v.load();
             }
-            // phones: then the world's layers, still in the portal, so
-            // nothing is downloaded or decoded while the clip plays
-            if (stagePhone) setLoadLayers(true);
+            // phones: then the world's layers are downloaded (only: into the
+            // cache, not decoded, which would cost the stardust's GPU memory
+            // on an iPhone); they're decoded from it at the clip's end
+            if (stagePhone) {
+              const urls = phoneLayerUrls(window.innerWidth);
+              const next = () => {
+                const u = urls.shift();
+                if (u && alive) fetch(u).then((r) => r.blob()).catch(() => {}).finally(next);
+              };
+              next();
+              next();
+            }
           })
           .catch(() => {});
       }
@@ -827,8 +836,10 @@ export const DiegoWorld = () => {
           const o = d <= 0.22 ? 1 : d >= 0.5 ? 0 : (0.5 - d) / 0.28;
           const ov_ = o.toFixed(3);
           if (el.style.opacity !== ov_) el.style.opacity = ov_;
-          const pe = o > 0.6 ? "auto" : "none";
-          if (el.style.pointerEvents !== pe) el.style.pointerEvents = pe;
+          // the face itself never takes a touch (a swipe on it must scroll
+          // the page): only its links and buttons do, while it's showing
+          const live = o > 0.6;
+          if (el.classList.contains("live") !== live) el.classList.toggle("live", live);
           el.style.transform = `translateY(${(qi * -24).toFixed(1)}px)`;
         });
       }

@@ -285,6 +285,10 @@ html.world-home .film-grain { animation: none !important; }
 .world-scroller.snap-on .world-chapter { scroll-snap-align: start; }
 .world-chapter { pointer-events: none; }
 .world-chapter a, .world-chapter button { pointer-events: auto; }
+/* the chapters held over the world: a swipe anywhere on one scrolls the page;
+   only its links and buttons take a tap, and only while it's showing */
+.world-chapter-face, .world-chapter-face * { pointer-events: none; }
+.world-chapter-face.live a, .world-chapter-face.live button, .world-chapter-face.live a *, .world-chapter-face.live button * { pointer-events: auto; }
 .world-layer { will-change: transform; contain: layout style; }
 .world-layer img { -webkit-user-drag: none; }
 

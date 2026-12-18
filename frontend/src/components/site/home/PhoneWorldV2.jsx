@@ -133,6 +133,12 @@ const FLIES = [
   [860, 1640, -9, -10, -12, 19], [700, 1200, 8, -9, -7, 21],
 ];
 
+// the layer files a screen this wide will ask for (the same choice as below)
+export const phoneLayerUrls = (W) => {
+  const big = W * Math.min(window.devicePixelRatio || 1, 2) > 800;
+  return [...new Set(V2.sprites.map((s) => `/world-m2/${s.key}-${big ? 1080 : 750}.webp`))];
+};
+
 export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad }, ref) {
   const k = lay.stageW / WW; // px per unit
   // 1080-wide sprites where the screen is that sharp (DPR capped at 2), else 750
