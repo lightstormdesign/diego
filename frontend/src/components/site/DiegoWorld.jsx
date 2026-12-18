@@ -268,11 +268,15 @@ export const DiegoWorld = () => {
     piecesIn.current.add(k);
     setPortalIn(piecesIn.current.size);
   }, []);
+  // The two pieces are the loop's first real frame and Diego's photo, not
+  // the still: phones draw video darker than images, so a still shown first
+  // visibly darkened as the loop took over (Burnell's: no visible still).
+  // The still under the loop only shows if the loop can't play (Low Power
+  // Mode), after the 3s fallback.
   useEffect(() => {
     // already decoded from the cache before React listened
-    if (posterRef.current?.complete) portalPiece("poster");
     if (cutoutRef.current?.complete) portalPiece("cutout");
-    const t = setTimeout(() => setPortalIn(2), 2500); // never held longer
+    const t = setTimeout(() => setPortalIn(2), 3000); // never held longer
     return () => clearTimeout(t);
   }, [portalPiece]);
   const portalUiRef = useRef(null);
@@ -532,7 +536,14 @@ export const DiegoWorld = () => {
       afterFirstFrame(v, () => {
         v.style.transition = `opacity ${CROSSFADE}s linear`;
         v.style.opacity = "1";
-        setTimeout(() => loopRef.current && loopRef.current.pause(), 300);
+        // the loop and its still are done once the flight is on screen: not
+        // drawn at all (Burnell's), so nothing of the portal can show through
+        setTimeout(() => {
+          if (S.broken) return;
+          loopRef.current?.pause();
+          if (loopRef.current) loopRef.current.style.visibility = "hidden";
+          if (posterRef.current) posterRef.current.style.visibility = "hidden";
+        }, 300);
       });
       v.addEventListener(
         "ended",
@@ -717,7 +728,12 @@ export const DiegoWorld = () => {
             }
           }
         }
-        if (S.broken && v) v.style.opacity = "0";
+        if (S.broken && v) {
+          v.style.opacity = "0";
+          // no flight: the portal's own picture stays under the dissolve
+          if (loopRef.current) loopRef.current.style.visibility = "";
+          if (posterRef.current) posterRef.current.style.visibility = "";
+        }
         if (portalUiRef.current) portalUiRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
         // computers: the title and Click to enter belong to the portal only
         if (titleRef.current) titleRef.current.style.opacity = String(1 - seg(t, 0, 0.35));
@@ -827,8 +843,11 @@ export const DiegoWorld = () => {
       }
       setDim(dimV);
       if (landSoftRef.current) landSoftRef.current.style.opacity = TIM.cut ? "0" : String(1 - wk);
-      if (wk >= 1) {
-        // the intro stage (portal loop, flight, Diego) is done: not drawn at all
+      if (wk >= 1 || (TIM.cut && ws >= CUT_FADE_S)) {
+        // the intro stage (portal loop, flight, Diego) is done: not drawn at
+        // all. Phones: as soon as the world is fully in (left under it, the
+        // portal showed through for a moment when the phone dropped part of
+        // the world's drawing)
         if (stageRef.current && stageRef.current.style.visibility !== "hidden") {
           stageRef.current.style.visibility = "hidden";
           flightRef.current?.pause();
@@ -1013,13 +1032,18 @@ export const DiegoWorld = () => {
           {/* the loop's still, under it: the loop itself stays invisible
               until it is really playing (Burnell's), so a phone that holds
               video back (Low Power Mode) shows this, never a play button */}
-          <img ref={posterRef} src={media.loopPoster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" onLoad={() => portalPiece("poster")} onError={() => portalPiece("poster")} />
+          <img ref={posterRef} src={media.loopPoster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
           <video
             key={lay.phone ? "phone" : "wide"}
             ref={loopRef}
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ opacity: loopShown ? 1 : 0, transition: "opacity 0.4s ease" }}
-            onPlaying={(e) => afterFirstFrame(e.currentTarget, () => setLoopShown(true))}
+            style={{ opacity: loopShown ? 1 : 0 }}
+            onPlaying={(e) =>
+              afterFirstFrame(e.currentTarget, () => {
+                setLoopShown(true);
+                portalPiece("loop");
+              })
+            }
             muted
             loop
             playsInline
