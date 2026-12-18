@@ -8,6 +8,7 @@ import { useTilt } from "@/hooks/useTilt";
 import { ABOUT_STAGES, ARTIST_NAME, HERO_INTRO, HERO_QUOTE, HERO_SUMMARY, HERO_TITLE, INTRO_MEDIA as MEDIA, PORTAL_PROMPT_DESKTOP, PORTAL_PROMPT_PHONE, WORLD } from "@/data/site";
 import { computeLayout, layerOffset } from "@/components/site/home/layout";
 import { createIntroGL, revealEnd, timeline, TIMING } from "@/components/site/home/introGL";
+import PhoneDust from "@/components/site/home/PhoneDust";
 import { LIVING_BAND, LivingFor, WaterFX } from "@/components/site/home/LivingWorld";
 import { M2, PhoneWorldV2, phoneLayerUrls } from "@/components/site/home/PhoneWorldV2";
 
@@ -254,6 +255,7 @@ export const DiegoWorld = () => {
   const dimRef = useRef(null); // the rest's veil
   const songRef = useRef(null);
   const canvasRef = useRef(null);
+  const dustRef = useRef(null);
   const portalUiRef = useRef(null);
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
@@ -375,8 +377,8 @@ export const DiegoWorld = () => {
     if (phaseRef.current !== "portal") return undefined;
     let alive = true;
     const M = stagePhone ? MEDIA.phone : MEDIA;
-    Promise.all([loadImage(M.cutout), loadImage(M.landingSoft)]).then(([cut, land]) => {
-      if (!alive || !S.gl) return;
+    Promise.all(stagePhone ? [] : [loadImage(M.cutout), loadImage(M.landingSoft)]).then(([cut, land]) => {
+      if (!alive || !S.gl || stagePhone) return;
       try {
         if (cut) S.gl.setDiego(cut);
         if (land) S.gl.setPaint(land);
@@ -703,11 +705,16 @@ export const DiegoWorld = () => {
         const revealed = !TIM.cut && ft >= TIM.start + TIM.dur + 0.05;
         if (landSoftRef.current) landSoftRef.current.style.opacity = revealed ? "1" : "0";
         // Diego: his own image at rest; the shader dissolves him
+        // (phones: no WebGL at all; his photo fades itself, the shader's
+        // own curve, and PhoneDust draws the specks and the star's flare)
+        const useGL = !L.phone && S.gl && S.gl.ready;
         if (cutoutRef.current) {
-          const on = S.gl && S.gl.hasDiego ? (t > 0 ? 0 : 1) : 1 - tl.dprog;
-          cutoutRef.current.style.opacity = String(on);
+          const p = tl.dprog;
+          const on = useGL && S.gl.hasDiego ? (t > 0 ? 0 : 1) : 1 - p * p * (3 - 2 * p);
+          cutoutRef.current.style.opacity = String(Math.round(on * 1000) / 1000);
         }
-        if (S.gl && S.gl.ready) {
+        if (L.phone && dustRef.current) dustRef.current.render({ t, glow: tl.glow, win: L.win, W: L.W, H: L.H, T, P: TIM });
+        if (useGL) {
           if ((t > 0 || ft > 0) && !revealed && !(TIM.cut && ft >= REVEAL_END)) {
             S.gl.render({ dt: t, ft, T, win: L.win, dpr: S.dpr, P: TIM });
             glCleared = false;
@@ -715,7 +722,10 @@ export const DiegoWorld = () => {
             S.gl.clear();
             glCleared = true;
           }
-        } else if (landingRef.current) {
+        } else if (S.gl && S.gl.ready && !glCleared) {
+          S.gl.clear();
+          glCleared = true;
+        } else if (landingRef.current && !L.phone) {
           landingRef.current.style.opacity = String(clamp01(tl.R / 1.35));
         }
         // the swap: the world's layers are in place under the soft painting
@@ -1049,6 +1059,11 @@ export const DiegoWorld = () => {
           Safari can report differently from innerHeight): Diego's drawn copy
           lands exactly on his image, so nothing shifts at the tap */}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }} />
+      {lay.phone && phase !== "world" && (
+        <div className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }}>
+          <PhoneDust ref={dustRef} src={MEDIA.phone.cutout} />
+        </div>
+      )}
 
       {/* the rest's veil: the forest, then the painting, at 40% under the hero */}
       <div ref={dimRef} aria-hidden className="pointer-events-none absolute inset-0 bg-[#03040a]" style={{ opacity: 0, visibility: "hidden" }} />

@@ -165,7 +165,7 @@ void main(){
 // opaque pixels of Diego's cutout (sampled at 480x270, or 270x480 on phones), each with a random
 // birth moment and seed. Fixed for the visit, so scrubbing back and forth
 // replays the same dust.
-function seedParticles(img) {
+export function seedParticles(img) {
   // 480 on the long side (the prototype's 480x270 on the 16:9 stage)
   const land = img.width >= img.height;
   const w = land ? 480 : 270;
