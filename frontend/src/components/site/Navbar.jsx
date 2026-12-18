@@ -50,7 +50,7 @@ export const Navbar = () => {
     >
       {isHome && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-28" style={{ background: "linear-gradient(to bottom, rgba(3,4,10,0.55), rgba(3,4,10,0))" }} />}
       <nav className="relative mx-auto flex max-w-[90rem] items-center justify-between px-5 py-3.5 lg:px-8">
-        <Link to="/" data-testid="nav-link-wordmark" className="no-glint flex items-center gap-2.5" aria-label={`${ARTIST_NAME}, home`}>
+        <Link to="/" data-testid="nav-link-wordmark" className="nav-wordmark no-glint flex items-center gap-2.5" aria-label={`${ARTIST_NAME}, home`}>
           <NorthStarMark className="h-7 w-7" />
           <span className="font-display text-[1.32rem] leading-none tracking-[0.14em] text-[var(--sm-white)] text-legible">{ARTIST_NAME}</span>
         </Link>

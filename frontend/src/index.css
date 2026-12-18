@@ -73,6 +73,12 @@ body {
 .font-ui {
   font-family: "Jost", system-ui, -apple-system, sans-serif;
 }
+.font-cinzel {
+  font-family: "Cinzel", "Bellefair", Georgia, serif;
+  font-weight: 400;
+}
+/* the phone home: the music button has the top left */
+.world-phone .nav-wordmark { visibility: hidden; }
 .font-script {
   font-family: "Pinyon Script", "Great Vibes", cursive;
   font-weight: 400;
@@ -357,10 +363,7 @@ html.world-home .film-grain { animation: none !important; }
 
 /* iOS draws its own play button over a muted video it won't start (Low
    Power Mode): never on ours (the tap starts everything) */
-.diego-world video::-webkit-media-controls,
-.diego-world video::-webkit-media-controls-start-playback-button,
-.diego-world video::-webkit-media-controls-overlay-play-button,
-.diego-world video::-webkit-media-controls-panel { display: none !important; -webkit-appearance: none; opacity: 0 !important; }
+.diego-world video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
 
 /* the story's chapters on computers: a spread, photo left, words right */
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {

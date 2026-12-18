@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Volume2, VolumeOff } from "lucide-react";
 import { WorldProgress } from "@/components/site/WorldProgress";
 import { NorthStarMarkImage } from "@/components/site/NorthStarMark";
 import { JoinListButton } from "@/components/site/Forms";
@@ -72,6 +73,7 @@ const LAYERS_WAIT_MS = 6000;
 const WARM_DELAY_MS = 800;
 const WARM_FALLBACK_MS = 3500;
 const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then go on without it
+const START_WAIT_MS = 2500; // ...but before its first frame (still downloading on a slow phone) wait longer: twice this
 const CROSSFADE = 0.25; // loop -> flight
 const CUT_FADE_S = 0.6; // phones: the clip's last frame -> the world
 const PULL_S = 1.6; // a portrait computer window: the pull-back from the stage to the whole world (on waking)
@@ -459,7 +461,11 @@ export const DiegoWorld = () => {
   }, []);
   const toggleSong = () => {
     const el = songRef.current;
-    if (!el) return;
+    if (!el) {
+      // no song yet: the button still answers (it plays once there is one)
+      setSongOn((v) => !v);
+      return;
+    }
     if (songOn) {
       el.pause();
       setSongOn(false);
@@ -621,7 +627,7 @@ export const DiegoWorld = () => {
           if (ft !== S.lastVT) {
             S.lastVT = ft;
             S.lastVTAt = nowMs;
-          } else if (nowMs - S.lastVTAt > STALL_MS && t > 0.4) {
+          } else if (nowMs - S.lastVTAt > (ft > 0 ? STALL_MS : START_WAIT_MS) && t > 0.4) {
             if (!S.kicked) {
               S.kicked = true;
               S.lastVTAt = nowMs;
@@ -636,7 +642,7 @@ export const DiegoWorld = () => {
             setLoadLayers(true);
           }
           // failsafe: never longer than the video and a bit
-          if (t > FLIGHT_END + 2.5 && !S.endedAt) S.broken = true;
+          if (t > FLIGHT_END + 5 && !S.endedAt) S.broken = true;
         }
         if (S.broken && ft >= FLIGHT_END - 0.5 && !loadLayersNow) {
           loadLayersNow = true;
@@ -915,6 +921,12 @@ export const DiegoWorld = () => {
     if (free) scrollerRef.current?.focus({ preventScroll: true });
   }, [free]);
 
+  // phones: the navbar's wordmark gives the top left to the music button
+  useEffect(() => {
+    document.documentElement.classList.toggle("world-phone", !!lay.phone);
+    return () => document.documentElement.classList.remove("world-phone");
+  }, [lay.phone]);
+
   // ---- render
   const stageStyle = { left: lay.stageL, top: lay.stageT, width: lay.stageW, height: lay.stageH };
   const layerSrc = (Ly) => (PHONE_ASSETS ? Ly.srcPhone : Ly.src);
@@ -1010,7 +1022,10 @@ export const DiegoWorld = () => {
       )}
 
       {/* the dissolve, the stardust, the star, the reveal */}
-      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+      {/* sized to the layout itself (not the frame's CSS height, which iOS
+          Safari can report differently from innerHeight): Diego's drawn copy
+          lands exactly on his image, so nothing shifts at the tap */}
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }} />
 
       {/* the rest's veil: the forest, then the painting, at 40% under the hero */}
       <div ref={dimRef} aria-hidden className="pointer-events-none absolute inset-0 bg-[#03040a]" style={{ opacity: 0, visibility: "hidden" }} />
@@ -1116,8 +1131,8 @@ export const DiegoWorld = () => {
             data-testid="portal-start"
           />
         ) : (
-          // phones (Burnell's): the whole screen takes the tap; the title in
-          // script, small, and Tap to Enter under it, his size and breathing
+          // phones (Burnell's): the whole screen takes the tap; his name in
+          // Cinzel caps, and Tap to Enter under it, his size and breathing
           <button
             type="button"
             onClick={begin}
@@ -1127,10 +1142,10 @@ export const DiegoWorld = () => {
             data-testid="portal-start"
           >
             <span className="relative mt-[12svh] flex w-full flex-col items-center">
-              <span className="portal-tap-title font-script text-[2.1rem] leading-[1.1] text-[var(--sm-gold-light)] text-legible">{HERO_TITLE}</span>
+              <span className="portal-tap-title font-cinzel text-[1.85rem] uppercase leading-none tracking-[0.2em] text-[var(--sm-gold-light)] text-legible" style={{ marginRight: "-0.2em" }}>{ARTIST_NAME}</span>
               <span className="mt-4 flex items-center gap-3 text-[var(--sm-gold-light)]" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
                 <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-r from-transparent to-[var(--sm-gold)]" />
-                <span className="portal-tap-word font-label text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
+                <span className="portal-tap-word font-cinzel text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
                   {PORTAL_PROMPT_PHONE}
                 </span>
                 <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-l from-transparent to-[var(--sm-gold)]" />
@@ -1142,10 +1157,20 @@ export const DiegoWorld = () => {
 
       {/* the song (when there is one) and its mute button */}
       {MEDIA.song && <audio ref={songRef} src={MEDIA.song} preload={phase === "portal" ? "metadata" : "auto"} loop playsInline />}
-      {MEDIA.song && phase !== "portal" && (
-        <button type="button" onClick={toggleSong} aria-label={songOn ? "Mute music" : "Play music"} className="song-toggle pointer-events-auto absolute bottom-[4%] left-[4%] z-20 font-label text-[0.7rem] uppercase tracking-[0.28em] text-[var(--sm-gold-light)] opacity-80 hover:opacity-100">
-          {songOn ? "Sound on" : "Sound off"}
+      {/* phones (Burnell's): the music button top left, mirroring the menu
+          top right (same size, same inset), from the first frame, song or not.
+          Slashed until the music is on */}
+      {lay.phone ? (
+        <button type="button" onClick={toggleSong} aria-label={songOn ? "Mute music" : "Play music"} aria-pressed={songOn} data-testid="world-music-toggle" className="song-toggle pointer-events-auto fixed left-5 top-4 z-[60] text-[var(--sm-white)]">
+          {songOn ? <Volume2 size={24} strokeWidth={1.4} /> : <VolumeOff size={24} strokeWidth={1.4} />}
         </button>
+      ) : (
+        MEDIA.song &&
+        phase !== "portal" && (
+          <button type="button" onClick={toggleSong} aria-label={songOn ? "Mute music" : "Play music"} className="song-toggle pointer-events-auto absolute bottom-[4%] left-[4%] z-20 font-label text-[0.7rem] uppercase tracking-[0.28em] text-[var(--sm-gold-light)] opacity-80 hover:opacity-100">
+            {songOn ? "Sound on" : "Sound off"}
+          </button>
+        )
       )}
 
       <WorldProgress active={free} scrollerRef={scrollerRef} />

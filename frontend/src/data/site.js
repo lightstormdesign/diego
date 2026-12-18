@@ -168,8 +168,8 @@ export const INTRO_MEDIA = {
     loop: "/diego-portal-loop-mobile.mp4",
     loopWebm: "/diego-portal-loop-mobile.webm",
     loopPoster: "/diego-portal-poster-mobile.webp",
-    transition: "/diego-transition-mobile-v2.mp4",
-    transitionWebm: "/diego-transition-mobile-v2.webm",
+    transition: "/diego-transition-mobile-v3.mp4",
+    transitionWebm: "/diego-transition-mobile-v3.webm",
     transitionFirst: "/diego-transition-mobile-v2-first.webp",
     transitionDuration: 6.96, // the dragonfly clip (docs/transition)
     cutout: "/diego-portal-cutout-mobile.webp",

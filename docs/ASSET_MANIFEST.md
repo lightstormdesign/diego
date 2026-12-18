@@ -24,7 +24,7 @@ These come from `assets/mobile/`; see `docs/MOBILE_ADDENDUM.md`.
 | `diego-portal-loop-mobile.mp4` / `.webm` | `mobile/video/diego-portal-loop-mobile.*` | 608×1080 for now; a 1080×1920 re-export will replace it under the same name |
 | `diego-portal-poster-mobile.webp` | `mobile/portal/portal-mobile-background-still.png` | |
 | `diego-portal-cutout-mobile.webp` | `portal/diego-portal-cutout.png` | Cropped to its box, placed at 193, 660, 829×1260 on the 1080×1920 stage (checked against the preview: 1.6/255) |
-| `diego-transition-mobile-v2.mp4` / `.webm` | `docs/transition/` (two Higgsfield/Kling clips: jungle → dragonfly, dragonfly → painted landing) | Joined with a 3-frame blend at the seam, 6.96s, keyframe every second, bt709, faststart, no audio |
+| `diego-transition-mobile-v3.mp4` / `.webm` | `docs/transition/` (two Higgsfield/Kling clips: jungle → dragonfly, dragonfly → painted landing) | Joined with a 3-frame blend at the seam, 6.96s, x264 CRF 29 preset slower (2.9 MB) / VP9 CRF 40 (2.1 MB), keyframe every 2s, bt709, faststart, no audio |
 | `diego-transition-mobile-v2-first.webp` | first frame of the clip | Poster |
 | `diego-transition-mobile-v2-last.webp` / `-last-soft.jpg` | last frame of the clip (the painted landing) | The soft copy (540×960, blur 9, like `world-m2/landing-soft.jpg`) is what the clip softens into |
 | `diego-landing-mobile.jpg` | `mobile/world/diego-world-landing-frame-mobile.jpg` | What the phone reveal paints in |
