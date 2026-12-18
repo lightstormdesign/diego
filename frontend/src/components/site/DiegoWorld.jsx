@@ -403,6 +403,9 @@ export const DiegoWorld = () => {
               v.src = S.blob;
               v.load();
             }
+            // phones: then the world's layers, still in the portal, so
+            // nothing is downloaded or decoded while the clip plays
+            if (stagePhone) setLoadLayers(true);
           })
           .catch(() => {});
       }
@@ -629,7 +632,9 @@ export const DiegoWorld = () => {
             S.lastVT = ft;
             S.lastVTAt = nowMs;
           } else if (nowMs - S.lastVTAt > (ft > 0 ? STALL_MS : START_WAIT_MS) && t > 0.4) {
-            if (!S.kicked) {
+            if (!S.kicked || ft > 0) {
+              // started: a stall (a slow phone, the network) is only waited
+              // out, kicked now and then, never hidden mid-clip
               S.kicked = true;
               S.lastVTAt = nowMs;
               v.play().catch(() => {});
@@ -643,7 +648,7 @@ export const DiegoWorld = () => {
             setLoadLayers(true);
           }
           // failsafe: never longer than the video and a bit
-          if (t > FLIGHT_END + 5 && !S.endedAt) S.broken = true;
+          if (t > FLIGHT_END + 10 && !S.endedAt) S.broken = true;
         }
         if (S.broken && ft >= FLIGHT_END - 0.5 && !loadLayersNow) {
           loadLayersNow = true;
@@ -706,11 +711,6 @@ export const DiegoWorld = () => {
         // the swap: the world's layers are in place under the soft painting
         // once they're in (12.4s; phones 10.2s)
         const ready = S.layersIn >= (L.phone ? M2.count : total);
-        // a cut has no reveal to load under: ask for the layers well before the end
-        if (TIM.cut && t > 0 && ft >= REVEAL_END - 3 && !S.layersAsked) {
-          S.layersAsked = nowMs;
-          setLoadLayers(true);
-        }
         if (ft >= REVEAL_END - 0.001 && t > 0) {
           if (!S.layersAsked) {
             S.layersAsked = nowMs;
