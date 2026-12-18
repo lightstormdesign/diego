@@ -233,6 +233,7 @@ export const DiegoWorld = () => {
   const [heroOn, setHeroOn] = useState(false);
   const [glFailed, setGlFailed] = useState(false);
   const [songOn, setSongOn] = useState(false);
+  const [loopShown, setLoopShown] = useState(false); // the portal loop has put a real frame on screen
 
   const rootRef = useRef(null);
   const scrollerRef = useRef(null);
@@ -921,7 +922,7 @@ export const DiegoWorld = () => {
     if (free) scrollerRef.current?.focus({ preventScroll: true });
   }, [free]);
 
-  // phones: the navbar's wordmark gives the top left to the music button
+  // phones: the navbar's wordmark moves over for the music button
   useEffect(() => {
     document.documentElement.classList.toggle("world-phone", !!lay.phone);
     return () => document.documentElement.classList.remove("world-phone");
@@ -937,10 +938,16 @@ export const DiegoWorld = () => {
       {/* the intro stage: portal loop, flight, Diego */}
       {
         <div ref={stageRef} className="pointer-events-none absolute" style={stageStyle}>
+          {/* the loop's still, under it: the loop itself stays invisible
+              until it is really playing (Burnell's), so a phone that holds
+              video back (Low Power Mode) shows this, never a play button */}
+          <img src={media.loopPoster} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
           <video
             key={lay.phone ? "phone" : "wide"}
             ref={loopRef}
             className="absolute inset-0 h-full w-full object-cover"
+            style={{ opacity: loopShown ? 1 : 0, transition: "opacity 0.4s ease" }}
+            onPlaying={(e) => afterFirstFrame(e.currentTarget, () => setLoopShown(true))}
             muted
             loop
             playsInline
@@ -1131,8 +1138,8 @@ export const DiegoWorld = () => {
             data-testid="portal-start"
           />
         ) : (
-          // phones (Burnell's): the whole screen takes the tap; his name in
-          // Cinzel caps, and Tap to Enter under it, his size and breathing
+          // phones (Burnell's): the whole screen takes the tap; Tap to Enter
+          // alone, his size and breathing, between the star and the guitar
           <button
             type="button"
             onClick={begin}
@@ -1141,11 +1148,12 @@ export const DiegoWorld = () => {
             style={{ visibility: phase === "portal" ? undefined : "hidden" }}
             data-testid="portal-start"
           >
-            <span className="relative mt-[12svh] flex w-full flex-col items-center">
-              <span className="portal-tap-title font-cinzel text-[1.85rem] uppercase leading-none tracking-[0.2em] text-[var(--sm-gold-light)] text-legible" style={{ marginRight: "-0.2em" }}>{ARTIST_NAME}</span>
-              <span className="mt-4 flex items-center gap-3 text-[var(--sm-gold-light)]" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
+            {/* halfway between the North Star (0.2435 of the stage) and the
+                top of his guitar (0.346) */}
+            <span className="absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 text-[var(--sm-gold-light)]" style={{ top: lay.stageT + lay.stageH * 0.295 }}>
+              <span className="flex items-center gap-3" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
                 <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-r from-transparent to-[var(--sm-gold)]" />
-                <span className="portal-tap-word font-cinzel text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
+                <span className="portal-tap-word whitespace-nowrap font-cinzel text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
                   {PORTAL_PROMPT_PHONE}
                 </span>
                 <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-l from-transparent to-[var(--sm-gold)]" />
@@ -1157,9 +1165,9 @@ export const DiegoWorld = () => {
 
       {/* the song (when there is one) and its mute button */}
       {MEDIA.song && <audio ref={songRef} src={MEDIA.song} preload={phase === "portal" ? "metadata" : "auto"} loop playsInline />}
-      {/* phones (Burnell's): the music button top left, mirroring the menu
-          top right (same size, same inset), from the first frame, song or not.
-          Slashed until the music is on */}
+      {/* phones (Burnell's): the music button in the top left corner, the
+          wordmark beside it, the menu top right (same size, same inset), from
+          the first frame, song or not. Slashed until the music is on */}
       {lay.phone ? (
         <button type="button" onClick={toggleSong} aria-label={songOn ? "Mute music" : "Play music"} aria-pressed={songOn} data-testid="world-music-toggle" className="song-toggle pointer-events-auto fixed left-5 top-4 z-[60] text-[var(--sm-white)]">
           {songOn ? <Volume2 size={24} strokeWidth={1.4} /> : <VolumeOff size={24} strokeWidth={1.4} />}

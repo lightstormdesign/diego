@@ -77,8 +77,8 @@ body {
   font-family: "Cinzel", "Bellefair", Georgia, serif;
   font-weight: 400;
 }
-/* the phone home: the music button has the top left */
-.world-phone .nav-wordmark { visibility: hidden; }
+/* the phone home: the music button in the corner, the wordmark beside it */
+.world-phone .nav-wordmark { margin-left: 2.25rem; }
 .font-script {
   font-family: "Pinyon Script", "Great Vibes", cursive;
   font-weight: 400;
