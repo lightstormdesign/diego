@@ -507,7 +507,6 @@ export const DiegoWorld = () => {
   };
   const begin = useCallback(() => {
     if (phase !== "portal") return;
-    enableTilt();
     startSong(); // inside the click: what lets a browser play sound
     const v = flightRef.current;
     S.tapAt = performance.now() / 1000;
@@ -544,7 +543,21 @@ export const DiegoWorld = () => {
       );
     } else S.broken = true;
     setPhase("intro");
-  }, [phase, S, enableTilt, startSong]);
+  }, [phase, S, startSong]);
+
+  // the tilt's motion permission (iOS): asked on the first touch in the
+  // world, never at the tap (Burnell's: a system prompt over the playing
+  // transition froze it on iPhone, and covered the stardust)
+  useEffect(() => {
+    if (phase !== "world") return undefined;
+    const ask = () => enableTilt();
+    window.addEventListener("touchend", ask, { once: true });
+    window.addEventListener("click", ask, { once: true });
+    return () => {
+      window.removeEventListener("touchend", ask);
+      window.removeEventListener("click", ask);
+    };
+  }, [phase, enableTilt]);
 
   // computers: Enter or Space also enters
   useEffect(() => {

@@ -31,6 +31,7 @@ const PhoneDust = forwardRef(function PhoneDust({ src }, ref) {
   // seed the specks from Diego's cutout (the same picks the GL makes)
   useEffect(() => {
     let alive = true;
+    const S = st.current;
     const img = new Image();
     img.decoding = "async";
     img.onload = () => {
@@ -50,15 +51,15 @@ const PhoneDust = forwardRef(function PhoneDust({ src }, ref) {
         box.appendChild(el);
         els.push(el);
       }
-      st.current.parts = arr;
-      st.current.els = els;
+      S.parts = arr;
+      S.els = els;
     };
     img.src = src;
     return () => {
       alive = false;
-      st.current.els.forEach((el) => el.remove());
-      st.current.els = [];
-      st.current.parts = null;
+      S.els.forEach((el) => el.remove());
+      S.els = [];
+      S.parts = null;
     };
   }, [src]);
 
