@@ -44,9 +44,24 @@ const PART = 0.55;
 // the parting over the first 90% of that
 const B = WW / 941;
 const PART_RANGE = 0.9;
+// the long low banks span the view: each is drawn as two halves, split at the
+// middle of the view at the opening, the left half parting left, the right
+// half right (every cloud parts to the side it is on)
+const SPLIT = (s) => !!(s.part && s.hero && s.key.startsWith("cloud-bank"));
+const splitAt = (s) => clamp01((WW / 2 - s.hero.x) / (s.w * s.hero.s));
+// a soft cut (not a straight edge): each half thins out across the middle
+const SPLIT_FEATHER = 9; // % of the bank's width, each side of the split
+const halfMask = (s, half) => {
+  const m = splitAt(s) * 100;
+  const a = (m - SPLIT_FEATHER).toFixed(1);
+  const b = (m + SPLIT_FEATHER).toFixed(1);
+  const g = half === "L" ? `linear-gradient(to right, #000 ${a}%, transparent ${b}%)` : `linear-gradient(to right, transparent ${a}%, #000 ${b}%)`;
+  return { WebkitMaskImage: g, maskImage: g };
+};
 // the frame closing in below the landing (world units, by the bottom)
-const PALM_IN = 110;
-const PALM_RIDE = 0.35; // how fast the palms rise below the landing, of their parallax
+const PALM_IN = 120; // world units each palm comes in from its edge by the bottom
+const PALM_DOWN = 170; // ...and sinks
+const PALM_GROW = 0.18; // ...and grows (of its size)
 const PLANTS_UP = 110;
 // the story: how much the nearest layer grows over all the chapters (Burnell's .5)
 const STORY_ZOOM = 0.5;
@@ -200,7 +215,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
       // the palms frame the world from the first frame: above the landing
       // they hold their place on screen (their painted tops are cut, so they
       // never ride down); below it, plain parallax
-      for (const s of V2.sprites) {
+      const one = (s, key, dir) => {
         let dx = 0;
         let c = cam;
         if ((s.layer.startsWith("cloud") || s.part) && !REDUCE) dx = Math.sin(T * 0.05 + s.depth * 9) * 14 * k; // drift
@@ -210,7 +225,7 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           // in stage space, as Burnell's: from its opening place, to its side and up
           const q = REDUCE ? 1.2 : (cam - M2.HERO) / (C0 - M2.HERO);
           const e = easeIO(clamp01(q / PART_RANGE));
-          const sx = s.hero.x + s.part.dir * (300 + 650 * s.part.tier) * B * e;
+          const sx = s.hero.x + dir * (300 + 650 * s.part.tier) * B * e;
           const sy = s.hero.y - off(M2.HERO, s.depth) - Math.max(0, q) * (250 + 650 * s.part.tier) * B;
           dx += (sx - s.x) * k;
           y = sy + off(cam, s.depth);
@@ -224,19 +239,30 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           sc = s.hero.s + (1 - s.hero.s) * p;
         }
         if (s.layer === "palms") {
-          // above the landing they hold the landing's height; below it they
-          // ride up slowly, staying beside you like Burnell's trees (which
-          // keep their full height and slide in through the whole descent)
-          c = cam < C0 ? C0 : C0 + (cam - C0) * PALM_RIDE;
+          // the palms frame you all the way down: from the first scroll they
+          // slowly grow, sink and come further into frame from their edges
+          // (each grows about its outer top corner), never riding up
+          c = C0;
+          if (!REDUCE) {
+            const u = seg(cam, M2.HERO, M2.BOTTOM);
+            const e = 1 - (1 - u) * (1 - u); // under way from the first scroll
+            const left = s.x < WW / 2;
+            sc = 1 + PALM_GROW * e;
+            y += PALM_DOWN * e;
+            dx += (left ? 1 : -1) * PALM_IN * e * k;
+            if (!left) dx -= s.w * k * (sc - 1);
+          }
         }
-        // below the landing the frame closes in: by the bottom the palms have
-        // come in from the edges and the plants have risen further into view
-        if (cam > C0 && !REDUCE) {
-          const t = easeIO(seg(cam, C0, M2.BOTTOM));
-          if (s.layer === "palms") dx += (s.x < WW / 2 ? 1 : -1) * PALM_IN * t * k;
-          if (s.layer === "plants") y -= PLANTS_UP * t;
-        }
-        place(s.key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc, s.x * k, s.layer === "plants");
+        // below the landing the plants rise further into view
+        if (cam > C0 && !REDUCE && s.layer === "plants") y -= PLANTS_UP * easeIO(seg(cam, C0, M2.BOTTOM));
+        place(key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc, s.x * k, s.layer === "plants");
+      };
+      for (const s of V2.sprites) {
+        if (SPLIT(s)) {
+          // each half of a bank parts to its own side
+          one(s, s.key + "L", -1);
+          one(s, s.key + "R", 1);
+        } else one(s, s.key, s.part ? s.part.dir : 0);
       }
       place("star", STAR_DEPTH, STAR.y, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH), null, 1, STAR.x * k);
       place("skyfx", STAR_DEPTH, 0, cam, tx * tilt(STAR_DEPTH), ty * tilt(STAR_DEPTH));
@@ -266,8 +292,14 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
   const lakeIdx = V2.sprites.findIndex((s) => s.layer === "lake");
   const streamIdx = V2.sprites.findIndex((s) => s.layer === "stream");
 
-  const sprite = (s) => (
-    <div key={s.key} ref={(el) => (els.current[s.key] = el)} className={`world-layer m2-layer absolute m2-${s.layer}`} style={box(s.x, s.w, s.h)}>
+  // half: "L" / "R" for a bank split down the middle of the view (SPLIT)
+  const sprite = (s, half) => (
+    <div
+      key={s.key + (half || "")}
+      ref={(el) => (els.current[s.key + (half || "")] = el)}
+      className={`world-layer m2-layer absolute m2-${s.layer}`}
+      style={{ ...box(s.x, s.w, s.h), ...(half ? halfMask(s, half) : null) }}
+    >
       {load && (
         <img
           src={srcOf(s)}
@@ -339,7 +371,14 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
               <i className="m2-star-core" style={{ width: 46 * k, height: 46 * k }} />
             </div>
           )}
-          {sprite(s)}
+          {SPLIT(s) ? (
+            <>
+              {sprite(s, "L")}
+              {sprite(s, "R")}
+            </>
+          ) : (
+            sprite(s)
+          )}
           {i === summitIdx && (
             <div ref={(el) => (els.current.summit = el)} className="m2-layer absolute" style={{ left: V2.summit.x * k, top: 0 }}>
               <i className="m2-summit" style={{ width: 260 * k, height: 150 * k }} />
