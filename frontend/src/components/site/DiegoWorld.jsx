@@ -263,7 +263,6 @@ export const DiegoWorld = () => {
   const posterRef = useRef(null);
   const [portalIn, setPortalIn] = useState(0);
   const [coverGone, setCoverGone] = useState(false);
-  const repaintRef = useRef(null);
   const piecesIn = useRef(new Set());
   const portalPiece = useCallback((k) => {
     piecesIn.current.add(k);
@@ -701,17 +700,6 @@ export const DiegoWorld = () => {
         }
       }
 
-      // ---------- full redraw through the flight (see repaintRef)
-      const rp = repaintRef.current;
-      if (rp) {
-        const on = !REDUCE && phase !== "portal" && (!swapped || now - S.swapAt < 1.5);
-        if (on) {
-          S.rpTick = !S.rpTick;
-          rp.style.visibility = "visible";
-          rp.style.opacity = S.rpTick ? "1" : "0.98";
-        } else if (rp.style.visibility !== "hidden") rp.style.visibility = "hidden";
-      }
-
       // ---------- the portal and the flight (before the swap)
       if (!swapped) {
         const v = flightRef.current;
@@ -1130,11 +1118,6 @@ export const DiegoWorld = () => {
           Safari can report differently from innerHeight): Diego's drawn copy
           lands exactly on his image, so nothing shifts at the tap */}
       <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }} />
-      {/* full redraw: changed a hair every frame through the flight and just
-          past the swap, so the screen is redrawn whole each frame (on
-          Android a buffer that was only patched kept an old dragonfly frame
-          flickering in, every other frame) */}
-      <div ref={repaintRef} aria-hidden className="pointer-events-none fixed inset-0 z-[70]" style={{ background: "rgba(0,0,0,0.004)", visibility: "hidden" }} />
       {dbgOn && <pre ref={dbgRef} className="pointer-events-none fixed left-2 top-16 z-[999] whitespace-pre rounded bg-black/80 p-2 text-[10px] leading-tight text-lime-300" />}
       {lay.phone && phase !== "world" && (
         <div className="pointer-events-none absolute left-0 top-0" style={{ width: lay.W, height: lay.H }}>
