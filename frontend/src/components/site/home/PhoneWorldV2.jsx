@@ -62,6 +62,7 @@ const halfMask = (s, half) => {
 const PALM_IN = 120; // world units each palm comes in from its edge by the bottom
 const PALM_DOWN = 170; // ...and sinks
 const PALM_GROW = 0.18; // ...and grows (of its size)
+const PALM_EDGE = 24; // px: how far off screen each palm's cut outer edge always stays
 const PLANTS_UP = 110;
 // the story: how much the nearest layer grows over all the chapters (Burnell's .5)
 const STORY_ZOOM = 0.5;
@@ -180,12 +181,16 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
     const el = els.current[key];
     if (!el) return;
     let y = (yUnits - off(cam, depth)) * k;
+    // the foreground's bottom edge is a hard cut in the art: never above the
+    // screen's bottom (it hugs it once risen), and the story zooms about it
+    const screenBottom = lay.H - lay.stageT;
+    if (anchorBottom && h != null) y = Math.max(y, screenBottom - h * k * sc);
     if (st.zoom > 0) {
       // the story's zoom (Burnell's): each layer grows about the middle of
       // the stage (the plants about its bottom), the nearest the most
       const g = 1 + (depth / 1.35) * STORY_ZOOM * st.zoom;
       const ax = lay.stageW / 2;
-      const ay = anchorBottom ? lay.stageH : lay.stageH / 2;
+      const ay = anchorBottom ? screenBottom : lay.stageH / 2;
       tx += (left + tx - ax) * (g - 1);
       y += (y - ay) * (g - 1);
       sc *= g;
@@ -255,7 +260,15 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
         }
         // below the landing the plants rise further into view
         if (cam > C0 && !REDUCE && s.layer === "plants") y -= PLANTS_UP * easeIO(seg(cam, C0, M2.BOTTOM));
-        place(key, s.depth, y, c, tx * tilt(s.depth) + dx, ty * tilt(s.depth), s.h, sc, s.x * k, s.layer === "plants");
+        let hx = tx * tilt(s.depth) + dx;
+        if (s.layer === "palms") {
+          // each palm's outer edge is a hard cut in the art: keep it off
+          // screen, whatever the phone's width, the tilt or the drift in
+          const x0 = lay.stageL + s.x * k;
+          if (s.x < WW / 2) hx = Math.min(hx, -PALM_EDGE - x0);
+          else hx = Math.max(hx, lay.W + PALM_EDGE - (x0 + s.w * k * sc));
+        }
+        place(key, s.depth, y, c, hx, ty * tilt(s.depth), s.h, sc, s.x * k, s.layer === "plants");
       };
       for (const s of V2.sprites) {
         if (SPLIT(s)) {

@@ -60,6 +60,7 @@ const DESCENT_SVH = 300; // scroll distance of the descent
 // transition video's last frame, docs/transition/); the descent runs from
 // there down past the star, the mountain and the lake to the plants
 const DESCENT_SVH_PHONE = 460;
+const CHAPTER_LEAD_PHONE = 0.5; // phones: the first chapter this many screens after the descent (computers: one)
 // ...then Burnell's landing: the world blurred and dimmed (a pre-blurred still
 // at the hero camera, world-m2/hero-soft.jpg, and the veil) under the mark,
 // the title, his five words and the short intro; the first scroll lifts it
@@ -293,7 +294,7 @@ export const DiegoWorld = () => {
     heroOff: false,
     freeAt: 0,
     wakeAt: 0, // the first scroll in the world (phones: the swap)
-    restOffAt: 0, // phones: the first scroll, which lifts the hero's blur
+    restV: 1, // phones: the hero's rest (blur, dim), 1 at the top, 0 once scrolled away
     test: null,
   }).current;
 
@@ -749,10 +750,13 @@ export const DiegoWorld = () => {
       // a cut lands on the world undimmed (the hero's own rest dims it below)
       let dimV = TIM.cut ? 0 : DIM * (1 - wk);
       if (L.phone) {
-        if (!S.restOffAt && sc.scrollTop > 2) S.restOffAt = now;
+        // the hero's rest (blur and dim): lifts as you scroll away and comes
+        // back whenever you return to the top (Burnell's)
+        const atTop = S.ys <= L.H * 0.06;
+        const rTarget = atTop ? 1 : 0;
+        S.restV = REDUCE ? rTarget : S.restV + (rTarget - S.restV) * (1 - Math.exp(-dts / (WAKE_S / 3)));
         const rin = REDUCE ? 1 : ease(seg(ws, HERO_AT_PHONE - 0.2, HERO_AT_PHONE + 1.6));
-        const rout = S.restOffAt ? (REDUCE ? 1 : ease((now - S.restOffAt) / WAKE_S)) : 0;
-        const rest = rin * (1 - rout);
+        const rest = rin * ease(S.restV);
         dimV = Math.max(dimV, HERO_DIM * rest);
         if (heroSoftRef.current) heroSoftRef.current.style.opacity = String(Math.round(rest * 200) / 200);
       }
@@ -813,7 +817,8 @@ export const DiegoWorld = () => {
         // drift up, never a scroll), while the world zooms gently in behind,
         // the nearest layers fastest, as if you were walking into it
         // (the first chapter one screen after the descent ends, as his)
-        const cq = (S.ys - descentPx) / L.H;
+        // (phones: half a screen sooner)
+        const cq = (S.ys - descentPx) / L.H + (L.phone ? 1 - CHAPTER_LEAD_PHONE : 0);
         S.storyZ = clamp01(cq / CHAPTERS.length);
         chapterRefs.current.forEach((el, i) => {
           if (!el) return;
@@ -1091,7 +1096,7 @@ export const DiegoWorld = () => {
             <div aria-hidden style={{ height: `${lay.phone ? DESCENT_SVH_PHONE : DESCENT_SVH}svh` }} className="descent-track" />
             {/* one screen of scroll (and a snap stop) per chapter; the
                 chapters themselves are held over the world (below) */}
-            <div aria-hidden className="world-chapter relative h-[100svh]" />
+            <div aria-hidden className="world-chapter relative" style={{ height: `${lay.phone ? CHAPTER_LEAD_PHONE * 100 : 100}svh` }} />
             {CHAPTERS.map((s) => (
               <div key={s.id} aria-hidden className="world-chapter relative h-[100svh]" />
             ))}
