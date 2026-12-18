@@ -49,21 +49,28 @@ export const TIMING = {
     start: 8.8, // reveal starts
     dur: 3.4, // reveal ends 12.2s; the world is ready under it at 12.4s
   },
-  // 9:16 stage, 5.04s clip
+  // 9:16 stage, 6.96s dragonfly clip (docs/transition): the push through
+  // the jungle, the dragonfly, then through its wing into the painted world.
+  // The clip itself ends on the painted landing, so there's no veil and no
+  // painted reveal: the last frame softens into the landing's soft copy and
+  // a short reveal (no flare, no rim) only settles it into the exact soft
+  // landing the world sits under.
   phone: {
     ...LOOK,
     star: [0.5, 0.2435],
     aspect: 9 / 16,
     dissolve: 0.6, // births over the first 0.54s
     travel: 0.85, // flare builds from 0.51s, peaks at 1.39s
-    flareFade: 0.25, // gone by ~1.64s, as the leaves arrive
-    dimFrom: 3.6,
-    dimTo: 5.3,
-    softFrom: 4.75,
-    softTo: 5.4,
-    heroAt: 3.8,
-    start: 7.0, // once the hero is in
-    dur: 3.0, // ends 10.0s; the world is ready under it at 10.2s
+    flareFade: 0.25, // gone by ~1.64s
+    flare: 0,
+    rim: 0,
+    dimFrom: 99, // no veil: the clip ends painted
+    dimTo: 100,
+    softFrom: 6.9,
+    softTo: 7.5,
+    heroAt: 7.0,
+    start: 7.5,
+    dur: 0.8, // ends 8.3s; the world is ready under it at 8.5s
   },
 };
 // the layered world is ready (under the soft painting) 0.2s after the reveal ends

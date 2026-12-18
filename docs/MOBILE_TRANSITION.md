@@ -1,5 +1,7 @@
 # Phone transition: the real clip + measured timings
 
+> **Replaced (Dec 2026) by the dragonfly clip:** `diego-transition-mobile-v2.mp4` / `.webm`, 6.96s, made from two Higgsfield (Kling) clips joined with a 3-frame blend: the push through the jungle to a dragonfly (4s), then through its wing into the painted landing (3s). Frames and keyframes are in `docs/transition/`. The clip ends on the painted landing itself, so phones have no veil and no painted reveal any more: the last frame softens into its soft copy (6.9–7.5s) and a short reveal with no flare or rim settles it into `world-m2/landing-soft.jpg`, ready at 8.5s (`TIMING.phone` in `introGL.js`). The star is at the same spot (0.5, 0.2435) through the jungle, so the dissolve, stardust and flare timings below still hold. The rest of this page describes the old 5.04s clip.
+
 Follow-up to `MOBILE_ADDENDUM.md`. Copy `video/diego-transition-mobile.mp4` and `.webm` into the public media next to the desktop transition (keep the original-with-audio file on `source-archive` only). Use these values for phones.
 
 ## The clip
