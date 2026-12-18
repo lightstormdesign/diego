@@ -53,7 +53,7 @@ const SPLIT = (s) => !!(s.part && s.hero && s.key.startsWith("cloud-bank"));
 // mask: masks cost graphics memory on Android; scripts/split_cloud_banks.py,
 // split at the middle of the view at the opening, feathered 9% each side)
 // the frame closing in below the landing (world units, by the bottom)
-const PALM_IN = 216; // world units each palm slides in from its side by the bottom (Burnell's trees: a fifth of the width)
+const PALM_IN = 0.2; // of the screen's width: how far further out each palm starts, sliding in by the bottom (as Burnell's trees)
 const PALM_EDGE = 24; // px: how far off screen each palm's cut outer edge always stays
 const PLANTS_UP = 110;
 // the story: how much the nearest layer grows over all the chapters (Burnell's .5)
@@ -243,16 +243,18 @@ export const PhoneWorldV2 = forwardRef(function PhoneWorldV2({ lay, load, onLoad
           sc = s.hero.s + (1 - s.hero.s) * p;
         }
         if (s.layer === "palms") {
-          // the palms frame you all the way down, as Burnell's trees: held
-          // in place on screen (never riding up or sinking), they close in
-          // from each side over the whole descent (smoothstep, from the first
-          // scroll); they grow only with the story's zoom
+          // Burnell's trees: held in place on screen (never riding up or
+          // sinking), each starts mostly off its side and slides in over the
+          // whole descent (smoothstep) to its resting place at the bottom,
+          // the furthest in its cut edge allows; they grow only with the zoom
+          // in screen terms, whatever the phone: they start a fifth of the
+          // screen's width further out than their resting place
           c = C0;
-          if (!REDUCE) {
-            const u = seg(cam, M2.HERO, M2.BOTTOM);
-            const e = u * u * (3 - 2 * u);
-            dx += (s.x < WW / 2 ? 1 : -1) * PALM_IN * e * k;
-          }
+          const u = REDUCE ? 1 : seg(cam, M2.HERO, M2.BOTTOM);
+          const e = u * u * (3 - 2 * u);
+          const x0 = lay.stageL + s.x * k;
+          const out = PALM_IN * lay.W * (1 - e);
+          dx += s.x < WW / 2 ? -PALM_EDGE - out - x0 : lay.W + PALM_EDGE + out - (x0 + s.w * k);
         }
         // below the landing the plants rise further into view
         if (cam > C0 && !REDUCE && s.layer === "plants") y -= PLANTS_UP * easeIO(seg(cam, C0, M2.BOTTOM));
