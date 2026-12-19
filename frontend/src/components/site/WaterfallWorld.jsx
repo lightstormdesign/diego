@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 // (Soleil's DesertSunset.jsx, for him), fixed behind the Music page and
 // others. Ocean on the horizon, jungle and mountains, a waterfall whose mist
 // catches the first light (a faint Flower of Life turning in it, and a
-// subtle Om), a colibri at the flowers, dragonflies over the ferns, a hawk
+// subtle Om), a colibri at the flowers, a hawk
 // circling high, a bear on the far ridge, glowing mushrooms and sprouts at
 // the edges. Blues, purples, gold, white and pink, painted soft. The middle
 // stays open for the page's words.
@@ -108,19 +108,6 @@ const Colibri = () => (
       <path d="M2,-4 C10,-30 30,-44 52,-50 C42,-30 24,-14 8,-2 Z" fill="#3a4370" opacity="0.85" />
     </g>
     <circle cx="-6" cy="-3" r="1.4" fill="#f6efe3" />
-  </g>
-);
-
-const Dragonfly = () => (
-  <g>
-    <g className="ww-wing-fast" fill="#dff3f6" opacity="0.55">
-      <ellipse cx="-14" cy="-4" rx="16" ry="4" transform="rotate(-12)" />
-      <ellipse cx="14" cy="-4" rx="16" ry="4" transform="rotate(12)" />
-      <ellipse cx="-12" cy="4" rx="13" ry="3.5" transform="rotate(14)" />
-      <ellipse cx="12" cy="4" rx="13" ry="3.5" transform="rotate(-14)" />
-    </g>
-    <path d="M0,-8 L1.4,30 L-1.4,30 Z" fill="#2c6f7a" />
-    <circle cx="0" cy="-8" r="3" fill="#2c6f7a" />
   </g>
 );
 
@@ -359,17 +346,6 @@ export const WaterfallWorld = ({ mood = 0.35 }) => {
         <Mushroom x={1330} y={980} s={1} cap="#8a6ad8" />
         <Sprout x={330} y={990} s={1.1} />
         <Sprout x={1080} y={995} s={0.9} />
-        {/* dragonflies */}
-        <g transform="translate(520,860)">
-          <g className="ww-dart">
-            <Dragonfly />
-          </g>
-        </g>
-        <g transform="translate(1040,880) scale(0.8)">
-          <g className="ww-dart ww-dart-2">
-            <Dragonfly />
-          </g>
-        </g>
       </Layer>
       {/* a soft painterly grain and a dark foot for legibility */}
       <div className="absolute inset-0 opacity-[0.22]" style={{ backgroundImage: "url(/diego-grain.webp)", backgroundSize: "200px" }} />

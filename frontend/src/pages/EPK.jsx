@@ -160,9 +160,25 @@ export default function EPK() {
 
       <div className="mx-auto max-w-5xl space-y-20 px-5 pb-32 pt-16">
         {/* bio */}
-        <section className="grid items-center gap-10 md:grid-cols-[1fr_1.15fr]">
+        <section className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
           <Reveal>
-            <img src={EPK_PHOTOS[0]} alt={`${ARTIST_NAME} with his guitar`} className="w-full rounded-2xl object-cover" />
+            {/* Diego, cut out of the studio white and set into the night: large,
+                edge to edge on phones, a soft gold and violet light behind him,
+                his feet fading into the dark (the fade is in the image) */}
+            <div className="relative -mx-5 sm:mx-0">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{ background: "radial-gradient(ellipse 52% 46% at 50% 40%, rgba(243,210,139,0.30) 0%, rgba(138,106,216,0.20) 42%, rgba(138,106,216,0.06) 62%, transparent 76%)" }}
+              />
+              <img
+                src="/diego-epk-cutout.webp"
+                alt={`${ARTIST_NAME} kneeling with his guitar`}
+                width={1131}
+                height={1437}
+                className="relative mx-auto block h-auto w-full max-w-[40rem] select-none"
+              />
+            </div>
           </Reveal>
           <Reveal delay={0.1}>
             <div>

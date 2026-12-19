@@ -642,18 +642,6 @@ html.world-home .film-grain { animation: none !important; }
 .ww-hover { animation: ww-hover 3.2s ease-in-out infinite; }
 @keyframes ww-hover { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(-6px, -5px); } 60% { transform: translate(3px, 3px); } }
 .ww-wing { animation: lw-wing 0.09s linear infinite alternate; transform-box: fill-box; transform-origin: 0% 100%; }
-.ww-wing-fast { animation: ww-wing-fast 0.12s linear infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes ww-wing-fast { from { transform: scaleY(1); } to { transform: scaleY(0.4); } }
-.ww-dart { animation: ww-dart 11s ease-in-out infinite; }
-.ww-dart-2 { animation-duration: 14s; animation-delay: -5s; }
-@keyframes ww-dart {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(60px, -30px); }
-  24% { transform: translate(62px, -32px); }
-  45% { transform: translate(-40px, -60px); }
-  70% { transform: translate(-80px, 10px); }
-  74% { transform: translate(-81px, 9px); }
-}
 .ww-glow { animation: lw-breathe 7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .waterfall-world * { animation: none !important; }

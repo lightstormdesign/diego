@@ -285,7 +285,7 @@ PLACE = [
     ("hills",     "hills",        S0,      0,    194,   0.75),
     ("lake",      "lake",         S0,      0,    176,   0.88),
     ("stream",    "stream",       S0,      0,    541,   1.00),
-    ("jaguar",    "jaguar",       0.13,  690,   1040,   1.00),
+    ("jaguar",    "jaguar",       0.13,  720,    972,   1.00),  # paws on the top of the big mossy rock
     ("palms",     "palms",        S0,      0,   -110,   1.35),
     ("plants",    "plants",       1.1732,  0,    214,   1.20),
     # near tier: in front of everything, biggest, fastest
