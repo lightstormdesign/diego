@@ -1186,9 +1186,15 @@ export const DiegoWorld = () => {
         </div>
       </div>
       )}
-      <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`} aria-hidden>
-        <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
-        <i className="world-hint-line" />
+      {/* held to the bottom of the screen that is always seen (100svh): the
+          frame is 100lvh, which on iPhone runs on under Safari's toolbar */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "100svh", paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <div className="relative h-full">
+          <div ref={hintRef} className={`world-hint pointer-events-none absolute bottom-[5%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5 ${free ? "on" : ""}`}>
+            <span className="font-body text-[1.05rem] italic tracking-[0.06em] text-[var(--sm-white)] text-legible">Scroll to explore</span>
+            <i className="world-hint-line" />
+          </div>
+        </div>
       </div>
 
       {/* the scroller: the world's descent and the story */}

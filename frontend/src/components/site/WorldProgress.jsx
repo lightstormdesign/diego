@@ -72,8 +72,10 @@ export const WorldProgress = ({ active, scrollerRef }) => {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[45]"
-      style={{ opacity: active ? 1 : 0, transition: "opacity 1.2s ease 1.5s", paddingBottom: "env(safe-area-inset-bottom)" }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-[45] flex flex-col justify-end"
+      // the bottom of the screen that is always seen (100svh), not the
+      // layout viewport's, which on iPhone sits under Safari's toolbar
+      style={{ height: "100svh", opacity: active ? 1 : 0, transition: "opacity 1.2s ease 1.5s", paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {/* a soft shadow along the bottom, so the line reads over the bright world */}
       <div className="absolute inset-x-0 bottom-0 h-10" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.5), transparent)" }} />
