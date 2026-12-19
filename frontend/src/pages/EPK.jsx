@@ -164,7 +164,8 @@ export default function EPK() {
           <Reveal>
             {/* Diego, cut out of the studio white and set into the night: large,
                 edge to edge on phones, a soft gold and violet light behind him,
-                his feet fading into the dark (the fade is in the image) */}
+                his feet fading into the dark; graded for the night, a warm gold
+                backlight on his hair and shoulders (all in the image) */}
             <div className="relative -mx-5 sm:mx-0">
               <div
                 aria-hidden
@@ -172,7 +173,7 @@ export default function EPK() {
                 style={{ background: "radial-gradient(ellipse 52% 46% at 50% 40%, rgba(243,210,139,0.30) 0%, rgba(138,106,216,0.20) 42%, rgba(138,106,216,0.06) 62%, transparent 76%)" }}
               />
               <img
-                src="/diego-epk-cutout.webp"
+                src="/diego-epk-cutout-v2.webp"
                 alt={`${ARTIST_NAME} kneeling with his guitar`}
                 width={1131}
                 height={1437}
