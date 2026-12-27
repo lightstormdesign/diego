@@ -173,6 +173,9 @@ export const INTRO_MEDIA = {
     transitionFirst: "/diego-transition-mobile-v2-first.webp",
     transitionDuration: 6.96, // the dragonfly clip (docs/transition)
     cutout: "/diego-portal-cutout-mobile.webp",
+    // landing: his face first (the kneeling photo, graded to the portal), then
+    // the guitar-up photo by the time Tap to Enter comes in
+    face: "/diego-portal-face-mobile.webp",
     // the reveal paints the v2 world's landing composite (MOBILE_WORLD_V2.md)
     landing: "/world-m2/landing.jpg",
     transitionLastSoft: "/diego-transition-mobile-v2-last-soft.jpg",

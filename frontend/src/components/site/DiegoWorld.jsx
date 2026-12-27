@@ -79,6 +79,8 @@ const STALL_MS = 1200; // the flight's clock stuck this long: kick it once, then
 const START_WAIT_MS = 2500; // ...but before its first frame (still downloading on a slow phone) wait longer: twice this
 const CROSSFADE = 0.25; // loop -> flight
 const CUT_FADE_S = 0.6; // phones: the clip's last frame -> the world
+const FACE_HOLD_MS = 3000; // phones: his face, from the portal coming in, before...
+const FACE_FADE_S = 1.2; // ...it crossfades to the guitar-up photo
 const PULL_S = 1.6; // a portrait computer window: the pull-back from the stage to the whole world (on waking)
 const OVERSCAN = 0.016; // just enough margin that the tilt never shows an edge (no push-in)
 const TILT_X = 0.008; // of the screen's width, nearest layer, full tilt
@@ -248,6 +250,7 @@ export const DiegoWorld = () => {
   const loopRef = useRef(null);
   const flightRef = useRef(null);
   const cutoutRef = useRef(null);
+  const faceRef = useRef(null); // phones: his face, first
   const stageRef = useRef(null);
   const landingRef = useRef(null); // the no-WebGL reveal
   const flightSoftRef = useRef(null); // the flight's last frame, blurred
@@ -263,6 +266,10 @@ export const DiegoWorld = () => {
   const posterRef = useRef(null);
   const [portalIn, setPortalIn] = useState(0);
   const [coverGone, setCoverGone] = useState(false);
+  // phones: his face shows first, then the guitar-up photo takes over
+  const [faceGone, setFaceGone] = useState(false);
+  const faceFirst = lay.phone && !!MEDIA.phone.face;
+  const portalNeed = faceFirst ? 3 : 2; // the loop, the guitar-up photo, (his face)
   const piecesIn = useRef(new Set());
   const portalPiece = useCallback((k) => {
     piecesIn.current.add(k);
@@ -276,9 +283,18 @@ export const DiegoWorld = () => {
   useEffect(() => {
     // already decoded from the cache before React listened
     if (cutoutRef.current?.complete) portalPiece("cutout");
-    const t = setTimeout(() => setPortalIn(2), 3000); // never held longer
+    if (faceRef.current?.complete) portalPiece("face");
+    const t = setTimeout(() => setPortalIn(99), 3000); // never held longer
     return () => clearTimeout(t);
   }, [portalPiece]);
+  // his face holds while the portal fades in and a moment more, then
+  // crossfades to the guitar-up photo (FACE_FADE_S) as Tap to Enter arrives
+  const portalReady = portalIn >= portalNeed;
+  useEffect(() => {
+    if (!faceFirst || faceGone || !portalReady) return;
+    const t = setTimeout(() => setFaceGone(true), FACE_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [faceFirst, faceGone, portalReady]);
   const portalUiRef = useRef(null);
   const fliesRef = useRef(null); // the fireflies over the flight
   const heroRef = useRef(null);
@@ -512,6 +528,12 @@ export const DiegoWorld = () => {
   };
   const begin = useCallback(() => {
     if (phase !== "portal") return;
+    // a tap during his face only moves on to the guitar-up photo (the
+    // dissolve is drawn from that one)
+    if (faceFirst && !faceGone) {
+      setFaceGone(true);
+      return;
+    }
     startSong(); // inside the click: what lets a browser play sound
     const v = flightRef.current;
     S.tapAt = performance.now() / 1000;
@@ -555,7 +577,7 @@ export const DiegoWorld = () => {
       );
     } else S.broken = true;
     setPhase("intro");
-  }, [phase, S, startSong]);
+  }, [phase, S, startSong, faceFirst, faceGone]);
 
   // the tilt's motion permission (iOS): asked on the first touch in the
   // world, never at the tap (Burnell's: a system prompt over the playing
@@ -1061,7 +1083,24 @@ export const DiegoWorld = () => {
           {/* iOS: a near-invisible layer over playing video keeps it composited */}
           <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.012)" }} />
           <img ref={landingRef} src={glFailed ? media.landingSoft : undefined} alt="" aria-hidden className="absolute inset-0 h-full w-full" style={{ opacity: 0 }} />
-          <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} onLoad={() => portalPiece("cutout")} onError={() => portalPiece("cutout")} />
+          {/* the guitar-up photo (the frame loop drives its opacity for the
+              dissolve; the wrapper only crossfades it in after his face) */}
+          <div className="absolute inset-0" style={faceFirst ? { opacity: faceGone ? 1 : 0, transition: `opacity ${FACE_FADE_S}s ease` } : undefined}>
+            <img ref={cutoutRef} src={media.cutout} alt="" aria-hidden className="absolute inset-0 h-full w-full select-none" draggable={false} onLoad={() => portalPiece("cutout")} onError={() => portalPiece("cutout")} />
+          </div>
+          {faceFirst && phase === "portal" && (
+            <img
+              ref={faceRef}
+              src={MEDIA.phone.face}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full select-none"
+              draggable={false}
+              style={{ opacity: faceGone ? 0 : 1, transition: `opacity ${FACE_FADE_S}s ease` }}
+              onLoad={() => portalPiece("face")}
+              onError={() => portalPiece("face")}
+            />
+          )}
         </div>
       }
 
@@ -1073,8 +1112,8 @@ export const DiegoWorld = () => {
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[var(--sm-black)]"
-          style={{ opacity: portalIn >= 2 ? 0 : 1, transition: "opacity 0.6s ease" }}
-          onTransitionEnd={() => portalIn >= 2 && setCoverGone(true)}
+          style={{ opacity: portalIn >= portalNeed ? 0 : 1, transition: "opacity 0.6s ease" }}
+          onTransitionEnd={() => portalIn >= portalNeed && setCoverGone(true)}
         />
       )}
 
@@ -1265,21 +1304,23 @@ export const DiegoWorld = () => {
             type="button"
             onClick={begin}
             aria-label={`Enter ${ARTIST_NAME}'s world`}
-            className="portal-tap pointer-events-auto absolute inset-0 flex flex-col items-center bg-transparent outline-none"
+            className={`portal-tap pointer-events-auto absolute inset-0 flex flex-col items-center bg-transparent outline-none ${faceFirst ? "portal-tap-soon" : ""}`}
             style={{ visibility: phase === "portal" ? undefined : "hidden" }}
             data-testid="portal-start"
           >
             {/* halfway between the North Star (0.2435 of the stage) and the
                 top of his guitar (0.346) */}
-            <span className="absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 text-[var(--sm-gold-light)]" style={{ top: lay.stageT + lay.stageH * 0.295 }}>
-              <span className="flex items-center gap-3" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
-                <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-r from-transparent to-[var(--sm-gold)]" />
-                <span className="portal-tap-word whitespace-nowrap font-cinzel text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
-                  {PORTAL_PROMPT_PHONE}
+            {(!faceFirst || faceGone) && (
+              <span className="absolute left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-3 text-[var(--sm-gold-light)]" style={{ top: lay.stageT + lay.stageH * 0.295 }}>
+                <span className="flex items-center gap-3" style={{ animation: "breathe 3.2s ease-in-out infinite" }}>
+                  <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-r from-transparent to-[var(--sm-gold)]" />
+                  <span className="portal-tap-word whitespace-nowrap font-cinzel text-[0.62rem] uppercase tracking-[0.42em] text-legible" style={{ marginRight: "-0.42em" }}>
+                    {PORTAL_PROMPT_PHONE}
+                  </span>
+                  <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-l from-transparent to-[var(--sm-gold)]" />
                 </span>
-                <span aria-hidden className="portal-tap-line h-px w-6 bg-gradient-to-l from-transparent to-[var(--sm-gold)]" />
               </span>
-            </span>
+            )}
           </button>
         )}
       </div>
