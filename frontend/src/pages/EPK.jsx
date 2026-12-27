@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Mail } from "lucide-react";
 import { Reveal } from "@/components/site/Reveal";
 import { Honeypot, Turnstile, fieldClass, sendForm } from "@/components/site/Forms";
-import { NightBackdrop, PageFrame, PageOpening, SectionTitle } from "@/components/site/page/PageParts";
+import { PageFrame, PageOpening, SectionTitle } from "@/components/site/page/PageParts";
 import {
   ARTIST_NAME,
   BIO,
@@ -142,9 +142,29 @@ const BookingForm = () => {
   );
 };
 
+// the EPK's backdrop: deep space, mostly black with a breath of blue, a
+// field of stars, and Diego raising his guitar as a faint silver silhouette
+// (cut from the studio white; it fades out bottom up and from the left in
+// the image itself, so no CSS masks)
+const EpkBackdrop = () => (
+  <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020204]">
+    <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 80% 55% at 75% 20%, rgba(28,38,92,0.28), transparent 70%), radial-gradient(ellipse 60% 45% at 10% 95%, rgba(20,26,70,0.18), transparent 70%)" }} />
+    <div className="absolute inset-0" style={{ backgroundImage: "url(/diego-stars-tile.webp)", backgroundSize: "640px 640px" }} />
+    <div className="absolute inset-0 opacity-60" style={{ backgroundImage: "url(/diego-stars-tile.webp)", backgroundSize: "380px 380px", backgroundPosition: "137px 211px" }} />
+    <img
+      src="/diego-epk-silhouette.webp"
+      alt=""
+      width={866}
+      height={1295}
+      className="absolute bottom-0 right-[-14%] h-[92svh] w-auto max-w-none select-none sm:right-[4%]"
+      style={{ opacity: 0.3 }}
+    />
+  </div>
+);
+
 export default function EPK() {
   return (
-    <PageFrame testId="epk-page" backdrop={<NightBackdrop />}>
+    <PageFrame testId="epk-page" backdrop={<EpkBackdrop />}>
       <PageOpening icon="bear" label="Electronic Press Kit" title={ARTIST_NAME} script={`singer-songwriter · ${SITE_LOCATION}`} />
 
       {/* a slow banner */}
@@ -160,31 +180,11 @@ export default function EPK() {
 
       <div className="mx-auto max-w-5xl space-y-20 px-5 pb-32 pt-16">
         {/* bio */}
-        <section className="grid items-center gap-10 md:grid-cols-[1.1fr_1fr]">
-          <Reveal>
-            {/* Diego, cut out of the studio white and set into the night: large,
-                edge to edge on phones, a soft gold and violet light behind him,
-                his feet fading into the dark; graded for the night, a warm gold
-                backlight on his hair and shoulders (all in the image) */}
-            <div className="relative -mx-5 sm:mx-0">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0"
-                style={{ background: "radial-gradient(ellipse 52% 46% at 50% 40%, rgba(243,210,139,0.30) 0%, rgba(138,106,216,0.20) 42%, rgba(138,106,216,0.06) 62%, transparent 76%)" }}
-              />
-              <img
-                src="/diego-epk-cutout-v2.webp"
-                alt={`${ARTIST_NAME} kneeling with his guitar`}
-                width={1131}
-                height={1437}
-                className="relative mx-auto block h-auto w-full max-w-[40rem] select-none"
-              />
-            </div>
-          </Reveal>
+        <section className="mx-auto max-w-2xl">
           <Reveal delay={0.1}>
             <div>
               <SectionTitle kicker="bio">About Diego</SectionTitle>
-              <div className="mt-6 space-y-4 text-center md:text-left">
+              <div className="mt-6 space-y-4 text-center">
                 {BIO.map((p, i) => (
                   <p key={i} className="font-body text-[1.18rem] leading-relaxed text-white/85">
                     {p}
